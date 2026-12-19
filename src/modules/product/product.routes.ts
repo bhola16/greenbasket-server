@@ -4,9 +4,15 @@ import {
   deleteProduct,
   getProductsByStore,
   updateProduct,
+  getAllProducts,
+  getProductCategories,
 } from "./product.controller.js";
 
 const router = Router();
+
+router.get("/", getAllProducts);
+
+router.get("/categories", getProductCategories);
 
 router.post("/", createProduct);
 

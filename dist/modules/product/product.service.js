@@ -66,4 +66,28 @@ export const deleteProduct = async (productId) => {
     });
     return result.deletedCount > 0;
 };
+export const getAllProducts = async (category, search) => {
+    const filter = {
+        status: "available",
+        stock: { $gt: 0 },
+    };
+    if (category && category !== "All") {
+        filter.category = category;
+    }
+    if (search?.trim()) {
+        const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        filter.name = {
+            $regex: escaped,
+            $options: "i",
+        };
+    }
+    return productCollection.find(filter).sort({ createdAt: -1 }).toArray();
+};
+export const getProductCategories = async () => {
+    const categories = await productCollection.distinct("category", {
+        status: "available",
+        stock: { $gt: 0 },
+    });
+    return categories.sort();
+};
 //# sourceMappingURL=product.service.js.map

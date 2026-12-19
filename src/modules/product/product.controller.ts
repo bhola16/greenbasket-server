@@ -195,3 +195,61 @@ export const deleteProduct = async (req: Request, res: Response) => {
     });
   }
 };
+
+// GET /api/products
+export const getAllProducts = async (req: Request, res: Response) => {
+  try {
+    const category =
+      typeof req.query.category === "string"
+        ? req.query.category
+        : undefined;
+
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search
+        : undefined;
+
+    const products = await productService.getAllProducts(
+      category,
+      search,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Products retrieved successfully.",
+      data: products,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to retrieve products.",
+    });
+  }
+};
+
+// GET /api/products/categories
+export const getProductCategories = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const categories = await productService.getProductCategories();
+
+    return res.status(200).json({
+      success: true,
+      message: "Categories retrieved successfully.",
+      data: categories,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to retrieve categories.",
+    });
+  }
+};

@@ -1,6 +1,8 @@
 import { Router } from "express";
-import { createProduct, deleteProduct, getProductsByStore, updateProduct, } from "./product.controller.js";
+import { createProduct, deleteProduct, getProductsByStore, updateProduct, getAllProducts, getProductCategories, } from "./product.controller.js";
 const router = Router();
+router.get("/", getAllProducts);
+router.get("/categories", getProductCategories);
 router.post("/", createProduct);
 router.get("/store/:storeId", getProductsByStore);
 router.patch("/:productId", updateProduct);

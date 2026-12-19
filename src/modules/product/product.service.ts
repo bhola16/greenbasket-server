@@ -121,3 +121,42 @@ export const deleteProduct = async (productId: string): Promise<boolean> => {
 
   return result.deletedCount > 0;
 };
+
+export const getAllProducts = async (
+  category?: string,
+  search?: string,
+): Promise<Product[]> => {
+  const filter: {
+    status: ProductStatus;
+    stock: { $gt: number };
+    category?: string;
+    name?: { $regex: string; $options: string };
+  } = {
+    status: "available",
+    stock: { $gt: 0 },
+  };
+
+  if (category && category !== "All") {
+    filter.category = category;
+  }
+
+  if (search?.trim()) {
+    const escaped = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    filter.name = {
+      $regex: escaped,
+      $options: "i",
+    };
+  }
+
+  return productCollection.find(filter).sort({ createdAt: -1 }).toArray();
+};
+
+export const getProductCategories = async (): Promise<string[]> => {
+  const categories = await productCollection.distinct("category", {
+    status: "available",
+    stock: { $gt: 0 },
+  });
+
+  return categories.sort();
+};

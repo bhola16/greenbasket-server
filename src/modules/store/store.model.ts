@@ -25,12 +25,9 @@ export const userCollection = db.collection("user");
 export const ensureStoreIndexes = async () => {
   const indexes = await storeCollection.indexes();
 
-  const oldManagerIndex = indexes.find(
-    (index) => index.name === "managerEmail_1",
-  );
-
-  if (oldManagerIndex && !oldManagerIndex.partialFilterExpression) {
-    await storeCollection.dropIndex("managerEmail_1");
+  if (indexes.some((index) => index.name === "managerId_1")) {
+    await storeCollection.dropIndex("managerId_1");
+    console.log("Old managerId index removed successfully.");
   }
 
   await storeCollection.createIndex(

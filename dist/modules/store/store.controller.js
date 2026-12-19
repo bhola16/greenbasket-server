@@ -31,6 +31,7 @@ export const applyForStore = async (req, res) => {
         });
     }
     catch (error) {
+        console.error("Apply for store error:", error);
         if (error.message === "MANAGER_NOT_FOUND") {
             return res.status(404).json({
                 success: false,
@@ -64,7 +65,7 @@ export const getMyStore = async (req, res) => {
         if (!store) {
             return res.status(404).json({
                 success: false,
-                message: "You have not applied for a store yet.",
+                message: "Apply for a store.",
             });
         }
         return res.status(200).json({
