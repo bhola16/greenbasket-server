@@ -1,0 +1,234 @@
+import { ObjectId } from "mongodb";
+import { client, db } from "../../config/db.js";
+import { getCart } from "../cart/cart.service.js";
+import { cartCollection, type CartItem } from "../cart/cart.model.js";
+import {
+  orderCollection,
+  type DeliveryAddress,
+  type Order,
+} from "./order.model.js";
+
+// Create order
+export const createOrder = async (
+  userId: string,
+  deliveryAddress: DeliveryAddress,
+) => {
+  const cart = await getCart(userId);
+
+  if (!cart || cart.items.length === 0) {
+    throw new Error("Your cart is empty");
+  }
+
+  const validatedItems: CartItem[] = [];
+
+  for (const item of cart.items) {
+    if (!ObjectId.isValid(item.productId)) {
+      throw new Error("Invalid product ID");
+    }
+
+    const product = await db.collection("products").findOne({
+      _id: new ObjectId(item.productId),
+    });
+
+    if (!product || product.status !== "available") {
+      throw new Error(`${item.name} is unavailable`);
+    }
+
+    const stock = Number(product.stock);
+
+    if (
+      !Number.isInteger(item.quantity) ||
+      item.quantity < 1 ||
+      !Number.isFinite(stock) ||
+      item.quantity > stock
+    ) {
+      throw new Error(`Insufficient stock for ${item.name}`);
+    }
+
+    const regularPrice = Number(product.price);
+    const discount = Number(product.discount || 0);
+
+    if (
+      !Number.isFinite(regularPrice) ||
+      regularPrice < 0 ||
+      !Number.isFinite(discount) ||
+      discount < 0
+    ) {
+      throw new Error("Invalid product price");
+    }
+
+    const price = Math.round(Math.max(0, regularPrice - discount) * 100) / 100;
+
+    validatedItems.push({
+      productId: item.productId,
+      name: product.name,
+      image: product.imageUrl,
+      category: product.category,
+      unit: product.unit,
+      storeName: product.storeName,
+      price,
+      regularPrice,
+      discountedPrice: discount > 0 ? price : null,
+      stockQuantity: stock,
+      quantity: item.quantity,
+      subtotal: Math.round(price * item.quantity * 100) / 100,
+    });
+  }
+
+  const totalPrice =
+    Math.round(
+      validatedItems.reduce((total, item) => total + item.subtotal, 0) * 100,
+    ) / 100;
+
+  const now = new Date();
+
+  const order: Order = {
+    userId,
+    userName: cart.userName,
+    deliveryAddress,
+    items: validatedItems,
+    totalPrice,
+    orderStatus: "PENDING",
+    paymentStatus: "UNPAID",
+    paymentMethod: "STRIPE",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const result = await orderCollection().insertOne(order);
+
+  return {
+    ...order,
+    _id: result.insertedId,
+  };
+};
+
+// Save Stripe session
+export const saveStripeSession = async (orderId: string, sessionId: string) => {
+  return orderCollection().updateOne(
+    { _id: new ObjectId(orderId) },
+    {
+      $set: {
+        stripeSessionId: sessionId,
+        updatedAt: new Date(),
+      },
+    },
+  );
+};
+
+// Confirm paid order
+export const confirmOrder = async (
+  sessionId: string,
+  paymentIntentId: string,
+) => {
+  const session = client.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const order = await orderCollection().findOne(
+        {
+          stripeSessionId: sessionId,
+          paymentStatus: "UNPAID",
+        },
+        { session },
+      );
+
+      if (!order) return;
+
+      // Deduct product stock
+      for (const item of order.items) {
+        const result = await db.collection("products").updateOne(
+          {
+            _id: new ObjectId(item.productId),
+            stock: { $gte: item.quantity },
+          },
+          {
+            $inc: { stock: -item.quantity },
+          },
+          { session },
+        );
+
+        if (!result.matchedCount) {
+          throw new Error(`Insufficient stock for ${item.name}`);
+        }
+      }
+
+      const now = new Date();
+
+      // Update order status
+      await orderCollection().updateOne(
+        {
+          _id: order._id,
+          paymentStatus: "UNPAID",
+        },
+        {
+          $set: {
+            orderStatus: "CONFIRMED",
+            paymentStatus: "PAID",
+            stripePaymentIntentId: paymentIntentId,
+            paidAt: now,
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+
+      // Remove purchased quantities from cart
+      const carts = cartCollection();
+
+      const cart = await carts.findOne({ userId: order.userId }, { session });
+
+      if (cart) {
+        const remainingItems = cart.items.flatMap((item) => {
+          const purchased = order.items.find(
+            (p) => p.productId === item.productId,
+          );
+
+          if (!purchased) return [item];
+
+          const quantity = item.quantity - purchased.quantity;
+
+          if (quantity <= 0) return [];
+
+          return [
+            {
+              ...item,
+              quantity,
+              subtotal: Math.round(item.price * quantity * 100) / 100,
+            },
+          ];
+        });
+
+        await carts.updateOne(
+          { userId: order.userId },
+          {
+            $set: {
+              items: remainingItems,
+              updatedAt: now,
+            },
+          },
+          { session },
+        );
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Handle failed payment
+export const failOrder = async (sessionId: string) => {
+  return orderCollection().updateOne(
+    {
+      stripeSessionId: sessionId,
+      paymentStatus: "UNPAID",
+    },
+    {
+      $set: {
+        orderStatus: "CANCELLED",
+        paymentStatus: "FAILED",
+        updatedAt: new Date(),
+      },
+    },
+  );
+};

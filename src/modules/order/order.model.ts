@@ -1,0 +1,50 @@
+import { ObjectId } from "mongodb";
+import { db } from "../../config/db.js";
+import type { CartItem } from "../cart/cart.model.js";
+
+export interface DeliveryAddress {
+  customerName: string;
+  contactNumber: string;
+  address: string;
+}
+
+export interface Order {
+  _id?: ObjectId;
+
+  userId: string;
+  userName: string;
+
+  deliveryAddress: DeliveryAddress;
+  items: CartItem[];
+
+  totalPrice: number;
+
+  orderStatus: "PENDING" | "CONFIRMED" | "CANCELLED";
+
+  paymentStatus: "UNPAID" | "PAID" | "FAILED";
+
+  paymentMethod: "STRIPE";
+
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
+
+  createdAt: Date;
+  updatedAt: Date;
+  paidAt?: Date;
+}
+
+export const orderCollection = () => db.collection<Order>("orders");
+
+export const ensureOrderIndexes = async () => {
+  const orders = orderCollection();
+
+  await orders.createIndex({
+    userId: 1,
+    createdAt: -1,
+  });
+
+  await orders.createIndex(
+    { stripeSessionId: 1 },
+    { unique: true, sparse: true },
+  );
+};
