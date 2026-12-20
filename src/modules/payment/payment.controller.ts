@@ -62,6 +62,8 @@ export const stripeWebhookController = async (req: Request, res: Response) => {
       received: true,
     });
   } catch (error) {
+    console.error("Stripe webhook error:", error);
+
     return res
       .status(400)
       .send(error instanceof Error ? error.message : "Webhook failed");

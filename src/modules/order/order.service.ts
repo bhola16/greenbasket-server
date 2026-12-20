@@ -7,6 +7,7 @@ import {
   type DeliveryAddress,
   type Order,
 } from "./order.model.js";
+import { stripe } from "../../config/stripe.js";
 
 // Create order
 export const createOrder = async (
@@ -142,9 +143,24 @@ export const confirmOrder = async (
             _id: new ObjectId(item.productId),
             stock: { $gte: item.quantity },
           },
-          {
-            $inc: { stock: -item.quantity },
-          },
+          [
+            {
+              $set: {
+                stock: { $subtract: ["$stock", item.quantity] },
+              },
+            },
+            {
+              $set: {
+                status: {
+                  $cond: {
+                    if: { $eq: ["$stock", 0] },
+                    then: "out of stock",
+                    else: "$status",
+                  },
+                },
+              },
+            },
+          ],
           { session },
         );
 
@@ -231,4 +247,66 @@ export const failOrder = async (sessionId: string) => {
       },
     },
   );
+};
+
+// Get customer orders
+export const getCustomerOrders = async (userId: string) => {
+  return orderCollection().find({ userId }).sort({ createdAt: -1 }).toArray();
+};
+
+// Cancel customer order
+export const cancelCustomerOrder = async (userId: string, orderId: string) => {
+  if (!ObjectId.isValid(orderId)) {
+    throw new Error("Invalid order ID.");
+  }
+
+  const filter = {
+    _id: new ObjectId(orderId),
+    userId,
+    orderStatus: "PENDING" as const,
+    paymentStatus: "UNPAID" as const,
+  };
+
+  const order = await orderCollection().findOne(filter);
+
+  if (!order) {
+    throw new Error("Order not found or cannot be cancelled.");
+  }
+
+  // Check Stripe before cancellation
+  if (order.stripeSessionId) {
+    const session = await stripe.checkout.sessions.retrieve(
+      order.stripeSessionId,
+    );
+
+    if (session.payment_status === "paid") {
+      throw new Error("Paid orders cannot be cancelled.");
+    }
+
+    if (session.payment_status === "no_payment_required") {
+      throw new Error("This order requires payment review.");
+    }
+
+    // Expire active Stripe checkout
+    if (session.status === "open") {
+      await stripe.checkout.sessions.expire(session.id);
+    } else if (session.status !== "expired") {
+      throw new Error("Payment is processing. Please wait.");
+    }
+  }
+
+  // Update order instead of deleting it
+  const result = await orderCollection().updateOne(filter, {
+    $set: {
+      orderStatus: "CANCELLED",
+      paymentStatus: "FAILED",
+      updatedAt: new Date(),
+    },
+  });
+
+  if (!result.matchedCount) {
+    throw new Error("Order status changed. Please refresh.");
+  }
+
+  return result;
 };
