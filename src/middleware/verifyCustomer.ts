@@ -8,7 +8,7 @@ export interface CustomerRequest extends Request {
   };
 }
 
-export const requireAuth = async (
+export const verifyCustomer = async (
   req: CustomerRequest,
   res: Response,
   next: NextFunction,
@@ -20,18 +20,23 @@ export const requireAuth = async (
         headers: {
           cookie: req.headers.cookie || "",
         },
-        cache: "no-store",
       },
     );
 
     const session = await response.json();
 
     if (!response.ok || !session?.user) {
-      res.status(401).json({
+      return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
-      return;
+    }
+
+    if (session.user.role !== "customer") {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Customers only.",
+      });
     }
 
     req.user = {
@@ -42,23 +47,9 @@ export const requireAuth = async (
 
     next();
   } catch {
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
-      message: "Session verification failed.",
+      message: "Authentication failed.",
     });
   }
-};
-
-export const requireRole = (role: string) => {
-  return (req: CustomerRequest, res: Response, next: NextFunction) => {
-    if (req.user?.role !== role) {
-      res.status(403).json({
-        success: false,
-        message: "Access denied.",
-      });
-      return;
-    }
-
-    next();
-  };
 };

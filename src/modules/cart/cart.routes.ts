@@ -1,11 +1,10 @@
 import { Router } from "express";
 import * as cartController from "./cart.controller.js";
-import { requireAuth, requireRole } from "../../middleware/auth.js";
+import { verifyCustomer } from "../../middleware/verifyCustomer.js";
 
 const router = Router();
 
-router.use(requireAuth);
-router.use(requireRole("customer"));
+router.use(verifyCustomer);
 
 router.get("/", cartController.getCart);
 router.post("/", cartController.addToCart);

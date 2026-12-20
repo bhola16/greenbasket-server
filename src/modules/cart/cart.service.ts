@@ -28,20 +28,10 @@ export const addToCart = async (
     throw new Error("Product is unavailable");
   }
 
-  const cart = await getCart(userId);
-
-  const existingItem = cart?.items.find((item) => item.productId === productId);
-
-  const totalQuantity = (existingItem?.quantity ?? 0) + quantity;
-
-  if (totalQuantity > product.stock) {
-    throw new Error("Insufficient stock");
-  }
-
   const regularPrice = Number(product.price);
   const discount = Number(product.discount || 0);
-
   const price = Math.max(0, regularPrice - discount);
+  const stock = Number(product.stock);
 
   const cartItem: CartItem = {
     productId,
@@ -53,38 +43,116 @@ export const addToCart = async (
     regularPrice,
     discountedPrice: discount > 0 ? price : null,
     storeName: product.storeName,
-    stockQuantity: product.stock,
-    quantity: totalQuantity,
-    subtotal: price * totalQuantity,
+    stockQuantity: stock,
+    quantity,
+    subtotal: price * quantity,
   };
 
-  if (existingItem) {
-    await cartCollection().updateOne(
-      {
+  const carts = cartCollection();
+
+  // Create the cart if it does not exist.
+  await carts.updateOne(
+    { userId },
+    {
+      $setOnInsert: {
         userId,
-        "items.productId": productId,
+        userName,
+        items: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
       },
+    },
+    { upsert: true },
+  );
+
+  // Atomically update an existing item or insert a new one.
+  const result = await carts.updateOne(
+    {
+      userId,
+      $expr: {
+        $lte: [
+          {
+            $add: [
+              {
+                $ifNull: [
+                  {
+                    $sum: {
+                      $map: {
+                        input: {
+                          $filter: {
+                            input: "$items",
+                            as: "item",
+                            cond: {
+                              $eq: ["$$item.productId", productId],
+                            },
+                          },
+                        },
+                        as: "item",
+                        in: "$$item.quantity",
+                      },
+                    },
+                  },
+                  0,
+                ],
+              },
+              quantity,
+            ],
+          },
+          stock,
+        ],
+      },
+    },
+    [
       {
         $set: {
-          "items.$": cartItem,
-          userName,
-          updatedAt: new Date(),
+          items: {
+            $cond: [
+              { $in: [productId, "$items.productId"] },
+              {
+                $map: {
+                  input: "$items",
+                  as: "item",
+                  in: {
+                    $cond: [
+                      { $eq: ["$$item.productId", productId] },
+                      {
+                        $mergeObjects: [
+                          { $literal: cartItem },
+                          {
+                            quantity: {
+                              $add: ["$$item.quantity", quantity],
+                            },
+                            subtotal: {
+                              $multiply: [
+                                { $add: ["$$item.quantity", quantity] },
+                                price,
+                              ],
+                            },
+                          },
+                        ],
+                      },
+                      "$$item",
+                    ],
+                  },
+                },
+              },
+              {
+                $concatArrays: [
+                  "$items",
+                  { $literal: [cartItem] },
+                ],
+              },
+            ],
+          },
+          userName: { $literal: userName },
+          updatedAt: "$$NOW",
         },
       },
-    );
-  } else {
-    await cartCollection().updateOne(
-      { userId },
-      {
-        $push: { items: cartItem },
-        $set: { userName, updatedAt: new Date() },
-        $setOnInsert: {
-          userId,
-          createdAt: new Date(),
-        },
-      },
-      { upsert: true },
-    );
+    ],
+  );
+
+  if (!result.matchedCount) {
+    throw new Error("Insufficient stock");
   }
 
   return getCart(userId);

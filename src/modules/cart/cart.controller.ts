@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import type { CustomerRequest } from "../../middleware/auth.js";
+import type { CustomerRequest } from "../../middleware/verifyCustomer.js";
 import * as cartService from "./cart.service.js";
 
 export const getCart = async (req: CustomerRequest, res: Response) => {
