@@ -115,3 +115,66 @@ export const clearCart = async (userId: string) => {
 
   return getCart(userId);
 };
+
+export const updateCartItem = async (
+  userId: string,
+  productId: string,
+  quantity: number,
+) => {
+  if (!ObjectId.isValid(productId)) {
+    throw new Error("Invalid product ID");
+  }
+
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new Error("Invalid quantity");
+  }
+
+  const cart = await getCart(userId);
+
+  const existingItem = cart?.items.find((item) => item.productId === productId);
+
+  if (!existingItem) {
+    throw new Error("Product not found in cart");
+  }
+
+  const product = await db.collection("products").findOne({
+    _id: new ObjectId(productId),
+  });
+
+  if (!product || product.status !== "available") {
+    throw new Error("Product is unavailable");
+  }
+
+  if (quantity > product.stock) {
+    throw new Error("Insufficient stock");
+  }
+
+  const regularPrice = Number(product.price);
+  const discount = Number(product.discount || 0);
+  const price = Math.max(0, regularPrice - discount);
+
+  const updatedItem: CartItem = {
+    ...existingItem,
+    quantity,
+    price,
+    regularPrice,
+    discountedPrice: discount > 0 ? price : null,
+    stockQuantity: product.stock,
+    subtotal: price * quantity,
+  };
+
+  await cartCollection().updateOne(
+    {
+      userId,
+      "items.productId": productId,
+    },
+    {
+      $set: {
+        "items.$": updatedItem,
+        updatedAt: new Date(),
+      },
+    },
+  );
+
+  return getCart(userId);
+};

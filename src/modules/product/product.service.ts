@@ -110,6 +110,20 @@ export const updateProduct = async (
   return result;
 };
 
+
+
+export const getProductById = async (
+  productId: string,
+): Promise<Product | null> => {
+  if (!ObjectId.isValid(productId)) {
+    throw new Error("Invalid product ID.");
+  }
+
+  return productCollection.findOne({
+    _id: new ObjectId(productId),
+  });
+};
+
 export const deleteProduct = async (productId: string): Promise<boolean> => {
   if (!ObjectId.isValid(productId)) {
     throw new Error("Invalid product ID.");

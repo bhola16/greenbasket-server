@@ -57,6 +57,14 @@ export const updateProduct = async (productId, data) => {
     }, { returnDocument: "after" });
     return result;
 };
+export const getProductById = async (productId) => {
+    if (!ObjectId.isValid(productId)) {
+        throw new Error("Invalid product ID.");
+    }
+    return productCollection.findOne({
+        _id: new ObjectId(productId),
+    });
+};
 export const deleteProduct = async (productId) => {
     if (!ObjectId.isValid(productId)) {
         throw new Error("Invalid product ID.");

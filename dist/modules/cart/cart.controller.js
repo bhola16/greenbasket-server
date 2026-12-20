@@ -63,4 +63,21 @@ export const clearCart = async (req, res) => {
         });
     }
 };
+export const updateCartItem = async (req, res) => {
+    try {
+        const { quantity } = req.body;
+        const cart = await cartService.updateCartItem(req.user.id, req.params.productId, quantity);
+        res.status(200).json({
+            success: true,
+            message: "Cart updated successfully",
+            data: cart,
+        });
+    }
+    catch (error) {
+        res.status(400).json({
+            success: false,
+            message: error instanceof Error ? error.message : "Failed to update cart",
+        });
+    }
+};
 //# sourceMappingURL=cart.controller.js.map

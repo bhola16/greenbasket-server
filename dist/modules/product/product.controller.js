@@ -91,6 +91,35 @@ export const getProductsByStore = async (req, res) => {
         });
     }
 };
+export const getProductById = async (req, res) => {
+    try {
+        const { productId } = req.params;
+        if (typeof productId !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid product ID.",
+            });
+        }
+        const product = await productService.getProductById(productId);
+        if (!product) {
+            return res.status(404).json({
+                success: false,
+                message: "Product not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: "Product fetched successfully.",
+            data: product,
+        });
+    }
+    catch (error) {
+        return res.status(400).json({
+            success: false,
+            message: error instanceof Error ? error.message : "Something went wrong.",
+        });
+    }
+};
 // PATCH /api/products/:productId
 export const updateProduct = async (req, res) => {
     try {
@@ -160,12 +189,8 @@ export const deleteProduct = async (req, res) => {
 // GET /api/products
 export const getAllProducts = async (req, res) => {
     try {
-        const category = typeof req.query.category === "string"
-            ? req.query.category
-            : undefined;
-        const search = typeof req.query.search === "string"
-            ? req.query.search
-            : undefined;
+        const category = typeof req.query.category === "string" ? req.query.category : undefined;
+        const search = typeof req.query.search === "string" ? req.query.search : undefined;
         const products = await productService.getAllProducts(category, search);
         return res.status(200).json({
             success: true,
@@ -176,9 +201,7 @@ export const getAllProducts = async (req, res) => {
     catch (error) {
         return res.status(500).json({
             success: false,
-            message: error instanceof Error
-                ? error.message
-                : "Failed to retrieve products.",
+            message: error instanceof Error ? error.message : "Failed to retrieve products.",
         });
     }
 };

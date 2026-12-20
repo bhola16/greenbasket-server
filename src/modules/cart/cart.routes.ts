@@ -9,6 +9,7 @@ router.use(requireRole("customer"));
 
 router.get("/", cartController.getCart);
 router.post("/", cartController.addToCart);
+router.patch("/:productId", cartController.updateCartItem);
 router.delete("/:productId", cartController.removeFromCart);
 router.delete("/", cartController.clearCart);
 

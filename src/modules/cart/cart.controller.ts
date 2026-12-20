@@ -22,7 +22,12 @@ export const addToCart = async (req: CustomerRequest, res: Response) => {
   try {
     const { productId, quantity = 1 } = req.body;
 
-    const cart = await cartService.addToCart(req.user!.id, req.user!.name, productId, quantity);
+    const cart = await cartService.addToCart(
+      req.user!.id,
+      req.user!.name,
+      productId,
+      quantity,
+    );
 
     res.status(200).json({
       success: true,
@@ -70,6 +75,29 @@ export const clearCart = async (req: CustomerRequest, res: Response) => {
     res.status(500).json({
       success: false,
       message: "Failed to clear cart",
+    });
+  }
+};
+
+export const updateCartItem = async (req: CustomerRequest, res: Response) => {
+  try {
+    const { quantity } = req.body;
+
+    const cart = await cartService.updateCartItem(
+      req.user!.id,
+      req.params.productId as string,
+      quantity,
+    );
+
+    res.status(200).json({
+      success: true,
+      message: "Cart updated successfully",
+      data: cart,
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to update cart",
     });
   }
 };
