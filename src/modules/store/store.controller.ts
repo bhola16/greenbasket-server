@@ -9,21 +9,29 @@ import {
 } from "./store.service.js";
 
 import type { StoreStatus } from "./store.model.js";
+import type { ManagerRequest } from "../../middleware/verifyManager.js";
 
 const validStatuses: StoreStatus[] = ["pending", "approved", "rejected"];
 
 // Manager applies for a store
-export const applyForStore = async (req: Request, res: Response) => {
+export const applyForStore = async (req: ManagerRequest, res: Response) => {
   try {
-    const { managerEmail, storeName, description, address, phone } = req.body;
+    const managerEmail = req.user?.email;
+
+    if (!managerEmail) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
+
+    const { storeName, description, address, phone } = req.body;
 
     if (
-      typeof managerEmail !== "string" ||
       typeof storeName !== "string" ||
       typeof address !== "string" ||
       typeof phone !== "string" ||
       (description !== undefined && typeof description !== "string") ||
-      !managerEmail.trim() ||
       !storeName.trim() ||
       !address.trim() ||
       !phone.trim()
@@ -36,10 +44,10 @@ export const applyForStore = async (req: Request, res: Response) => {
 
     const store = await applyForStoreService({
       managerEmail,
-      storeName,
-      description,
-      address,
-      phone,
+      storeName: storeName.trim(),
+      description: description?.trim() || "",
+      address: address.trim(),
+      phone: phone.trim(),
     });
 
     return res.status(201).json({
@@ -58,7 +66,7 @@ export const applyForStore = async (req: Request, res: Response) => {
     if (error.message === "NOT_A_MANAGER") {
       return res.status(403).json({
         success: false,
-        message: "Only manager accounts can apply for a store.",
+        message: "Only managers can apply for a store.",
       });
     }
 
@@ -79,9 +87,16 @@ export const applyForStore = async (req: Request, res: Response) => {
 };
 
 // Manager gets their own store
-export const getMyStore = async (req: Request, res: Response) => {
+export const getMyStore = async (req: ManagerRequest, res: Response) => {
   try {
-    const managerEmail = String(req.params.managerEmail).trim().toLowerCase();
+    const managerEmail = req.user?.email;
+
+    if (!managerEmail) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
 
     const store = await getMyStoreService(managerEmail);
 
@@ -107,9 +122,22 @@ export const getMyStore = async (req: Request, res: Response) => {
 };
 
 // Manager resubmits a rejected application
-export const resubmitStoreApplication = async (req: Request, res: Response) => {
+
+
+// Admin gets all store applications
+export const resubmitStoreApplication = async (
+  req: ManagerRequest,
+  res: Response,
+) => {
   try {
-    const managerEmail = String(req.params.managerEmail).trim().toLowerCase();
+    const managerEmail = req.user?.email;
+
+    if (!managerEmail) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
 
     const { storeName, description, address, phone } = req.body;
 
@@ -129,10 +157,10 @@ export const resubmitStoreApplication = async (req: Request, res: Response) => {
     }
 
     const store = await updateRejectedStoreService(managerEmail, {
-      storeName,
-      description,
-      address,
-      phone,
+      storeName: storeName.trim(),
+      description: description?.trim() || "",
+      address: address.trim(),
+      phone: phone.trim(),
     });
 
     if (!store) {
@@ -157,31 +185,22 @@ export const resubmitStoreApplication = async (req: Request, res: Response) => {
   }
 };
 
+
 // Admin gets all store applications
-export const getAllStoreApplications = async (req: Request, res: Response) => {
+export const getAllStoreApplications = async (
+  req: Request,
+  res: Response,
+) => {
   try {
-    const status = req.query.status;
-
-    if (
-      status !== undefined &&
-      (typeof status !== "string" ||
-        !validStatuses.includes(status as StoreStatus))
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid store status filter.",
-      });
-    }
-
-    const stores = await getAllStoresService(status as StoreStatus | undefined);
+    const stores = await getAllStoresService();
 
     return res.status(200).json({
       success: true,
-      results: stores.length,
+      message: "Store applications retrieved successfully.",
       data: stores,
     });
   } catch (error) {
-    console.error("Get store applications error:", error);
+    console.error("Get all store applications error:", error);
 
     return res.status(500).json({
       success: false,

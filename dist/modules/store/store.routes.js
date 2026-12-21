@@ -1,12 +1,14 @@
 import { Router } from "express";
 import { applyForStore, getMyStore, resubmitStoreApplication, getAllStoreApplications, updateStoreStatus, } from "./store.controller.js";
+import { verifyManager } from "../../middleware/verifyManager.js";
+import { verifyAdmin } from "../../middleware/verifyAdmin.js";
 const router = Router();
 // Manager routes
-router.post("/apply", applyForStore);
-router.get("/my/:managerEmail", getMyStore);
-router.patch("/my/:managerEmail/resubmit", resubmitStoreApplication);
+router.post("/apply", verifyManager, applyForStore);
+router.get("/my/:managerEmail", verifyManager, getMyStore);
+router.patch("/my/:managerEmail/resubmit", verifyManager, resubmitStoreApplication);
 // Admin routes
-router.get("/applications", getAllStoreApplications);
-router.patch("/:storeId/status", updateStoreStatus);
+router.get("/applications", verifyAdmin, getAllStoreApplications);
+router.patch("/:storeId/status", verifyAdmin, updateStoreStatus);
 export default router;
 //# sourceMappingURL=store.routes.js.map

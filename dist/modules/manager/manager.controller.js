@@ -1,11 +1,12 @@
 import { getManagerOverview } from "./manager.service.js";
+import { db } from "../../config/db.js";
 export const getOverview = async (req, res) => {
     try {
-        const email = req.query.email;
+        const email = req.user?.email;
         if (!email) {
-            return res.status(400).json({
+            return res.status(401).json({
                 success: false,
-                message: "Manager email is required.",
+                message: "Please login first.",
             });
         }
         const data = await getManagerOverview(email);
@@ -19,6 +20,72 @@ export const getOverview = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: error instanceof Error ? error.message : "Failed to retrieve overview.",
+        });
+    }
+};
+export const requestAccountActivation = async (req, res) => {
+    try {
+        const response = await fetch(`${process.env.FRONTEND_URL}/api/auth/get-session`, {
+            headers: {
+                cookie: req.headers.cookie || "",
+            },
+        });
+        if (!response.ok) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first.",
+            });
+        }
+        const session = await response.json();
+        if (!session?.user?.email) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first.",
+            });
+        }
+        const users = db.collection("user");
+        const manager = await users.findOne({
+            email: session.user.email,
+            role: "manager",
+        });
+        if (!manager) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied.",
+            });
+        }
+        if (manager.status !== "inactive") {
+            return res.status(400).json({
+                success: false,
+                message: "Account is not inactive.",
+            });
+        }
+        const result = await users.updateOne({
+            _id: manager._id,
+            status: "inactive",
+            activationRequestStatus: { $ne: "pending" },
+        }, {
+            $set: {
+                activationRequestStatus: "pending",
+                activationRequestedAt: new Date(),
+            },
+        });
+        if (!result.modifiedCount) {
+            return res.status(409).json({
+                success: false,
+                message: "Activation request already pending or account changed.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: "Activation request submitted successfully.",
+        });
+    }
+    catch (error) {
+        console.error("Activation request error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to submit activation request.",
         });
     }
 };

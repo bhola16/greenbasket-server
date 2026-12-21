@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { db } from "../config/db.js";
 
 export interface ManagerRequest extends Request {
   user?: {
@@ -24,31 +25,53 @@ export const verifyManager = async (
       },
     );
 
-    const session = await response.json();
-
-    if (!response.ok || !session?.user) {
+    if (!response.ok) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
     }
 
-    if (session.user.role !== "manager") {
+    const session = await response.json();
+
+    if (!session?.user?.email) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
+
+    const manager = await db.collection("user").findOne({
+      email: session.user.email,
+      role: "manager",
+    });
+
+    if (!manager) {
       return res.status(403).json({
         success: false,
         message: "Access denied. Managers only.",
       });
     }
 
+    if (manager.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        code: "MANAGER_INACTIVE",
+        message: "Your account is inactive. Please request reactivation.",
+      });
+    }
+
     req.user = {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      role: session.user.role,
+      id: manager._id.toString(),
+      name: manager.name,
+      email: manager.email,
+      role: manager.role,
     };
 
     next();
-  } catch {
+  } catch (error) {
+    console.error("Verify manager error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Authentication failed.",

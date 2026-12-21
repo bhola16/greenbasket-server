@@ -1,15 +1,26 @@
 import { ObjectId } from "mongodb";
 import { productCollection, } from "./product.model.js";
+import { storeCollection } from "../store/store.model.js";
 const getProductStatus = (stock) => stock > 0 ? "available" : "unavailable";
-export const createProduct = async (data) => {
-    if (!ObjectId.isValid(data.storeId)) {
-        throw new Error("Invalid store ID.");
+// Get manager's approved store
+const getApprovedStore = async (managerEmail) => {
+    const store = await storeCollection.findOne({
+        managerEmail: managerEmail.trim().toLowerCase(),
+        status: "approved",
+    });
+    if (!store?._id) {
+        throw new Error("APPROVED_STORE_NOT_FOUND");
     }
+    return store;
+};
+// Create product
+export const createProduct = async (data, managerEmail) => {
+    const store = await getApprovedStore(managerEmail);
     const now = new Date();
     const product = {
-        storeId: new ObjectId(data.storeId),
-        storeName: data.storeName.trim(),
-        managerEmail: data.managerEmail.trim().toLowerCase(),
+        storeId: store._id,
+        storeName: store.storeName,
+        managerEmail: store.managerEmail,
         name: data.name.trim(),
         description: data.description.trim(),
         imageUrl: data.imageUrl.trim(),
@@ -28,6 +39,7 @@ export const createProduct = async (data) => {
         _id: result.insertedId,
     };
 };
+// Get products by store
 export const getProductsByStore = async (storeId) => {
     if (!ObjectId.isValid(storeId)) {
         throw new Error("Invalid store ID.");
@@ -37,11 +49,17 @@ export const getProductsByStore = async (storeId) => {
         .sort({ createdAt: -1 })
         .toArray();
 };
-export const updateProduct = async (productId, data) => {
+// Update own product
+export const updateProduct = async (productId, data, managerEmail) => {
     if (!ObjectId.isValid(productId)) {
         throw new Error("Invalid product ID.");
     }
-    const result = await productCollection.findOneAndUpdate({ _id: new ObjectId(productId) }, {
+    const store = await getApprovedStore(managerEmail);
+    return productCollection.findOneAndUpdate({
+        _id: new ObjectId(productId),
+        storeId: store._id,
+        managerEmail: store.managerEmail,
+    }, {
         $set: {
             name: data.name.trim(),
             description: data.description.trim(),
@@ -55,8 +73,8 @@ export const updateProduct = async (productId, data) => {
             updatedAt: new Date(),
         },
     }, { returnDocument: "after" });
-    return result;
 };
+// Get product by ID
 export const getProductById = async (productId) => {
     if (!ObjectId.isValid(productId)) {
         throw new Error("Invalid product ID.");
@@ -65,15 +83,20 @@ export const getProductById = async (productId) => {
         _id: new ObjectId(productId),
     });
 };
-export const deleteProduct = async (productId) => {
+// Delete own product
+export const deleteProduct = async (productId, managerEmail) => {
     if (!ObjectId.isValid(productId)) {
         throw new Error("Invalid product ID.");
     }
+    const store = await getApprovedStore(managerEmail);
     const result = await productCollection.deleteOne({
         _id: new ObjectId(productId),
+        storeId: store._id,
+        managerEmail: store.managerEmail,
     });
     return result.deletedCount > 0;
 };
+// Get all available products
 export const getAllProducts = async (category, search) => {
     const filter = {
         status: "available",
@@ -91,6 +114,7 @@ export const getAllProducts = async (category, search) => {
     }
     return productCollection.find(filter).sort({ createdAt: -1 }).toArray();
 };
+// Get product categories
 export const getProductCategories = async () => {
     const categories = await productCollection.distinct("category", {
         status: "available",

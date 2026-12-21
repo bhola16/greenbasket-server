@@ -1,5 +1,7 @@
 import * as productService from "./product.service.js";
 const isValidProductData = (data) => {
+    if (!data || typeof data !== "object")
+        return false;
     return (typeof data.name === "string" &&
         data.name.trim().length > 0 &&
         typeof data.description === "string" &&
@@ -23,37 +25,20 @@ const isValidProductData = (data) => {
 // POST /api/products
 export const createProduct = async (req, res) => {
     try {
-        const { storeId, storeName, managerEmail, name, description, imageUrl, category, price, unit, discount, stock, } = req.body;
-        if (!storeId ||
-            typeof storeName !== "string" ||
-            !storeName.trim() ||
-            typeof managerEmail !== "string" ||
-            !managerEmail.trim()) {
-            return res.status(400).json({
+        const managerEmail = req.user?.email;
+        if (!managerEmail) {
+            return res.status(401).json({
                 success: false,
-                message: "Store ID, store name, and manager email are required.",
+                message: "Please login first.",
             });
         }
-        const productData = {
-            storeId,
-            storeName,
-            managerEmail,
-            name,
-            description,
-            imageUrl,
-            category,
-            price,
-            unit,
-            discount,
-            stock,
-        };
-        if (!isValidProductData(productData)) {
+        if (!isValidProductData(req.body)) {
             return res.status(400).json({
                 success: false,
                 message: "Please provide valid product information.",
             });
         }
-        const product = await productService.createProduct(productData);
+        const product = await productService.createProduct(req.body, managerEmail);
         return res.status(201).json({
             success: true,
             message: "Product added successfully.",
@@ -61,9 +46,17 @@ export const createProduct = async (req, res) => {
         });
     }
     catch (error) {
-        return res.status(400).json({
+        if (error instanceof Error &&
+            error.message === "APPROVED_STORE_NOT_FOUND") {
+            return res.status(403).json({
+                success: false,
+                message: "Your store must be approved first.",
+            });
+        }
+        console.error("Create product error:", error);
+        return res.status(500).json({
             success: false,
-            message: error instanceof Error ? error.message : "Failed to add product.",
+            message: "Failed to add product.",
         });
     }
 };
@@ -91,6 +84,7 @@ export const getProductsByStore = async (req, res) => {
         });
     }
 };
+// GET /api/products/:productId
 export const getProductById = async (req, res) => {
     try {
         const { productId } = req.params;
@@ -116,14 +110,21 @@ export const getProductById = async (req, res) => {
     catch (error) {
         return res.status(400).json({
             success: false,
-            message: error instanceof Error ? error.message : "Something went wrong.",
+            message: error instanceof Error ? error.message : "Failed to retrieve product.",
         });
     }
 };
 // PATCH /api/products/:productId
 export const updateProduct = async (req, res) => {
     try {
+        const managerEmail = req.user?.email;
         const productId = req.params.productId;
+        if (!managerEmail) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first.",
+            });
+        }
         if (typeof productId !== "string") {
             return res.status(400).json({
                 success: false,
@@ -136,11 +137,11 @@ export const updateProduct = async (req, res) => {
                 message: "Please provide valid product information.",
             });
         }
-        const product = await productService.updateProduct(productId, req.body);
+        const product = await productService.updateProduct(productId, req.body, managerEmail);
         if (!product) {
             return res.status(404).json({
                 success: false,
-                message: "Product not found.",
+                message: "Product not found in your store.",
             });
         }
         return res.status(200).json({
@@ -150,6 +151,13 @@ export const updateProduct = async (req, res) => {
         });
     }
     catch (error) {
+        if (error instanceof Error &&
+            error.message === "APPROVED_STORE_NOT_FOUND") {
+            return res.status(403).json({
+                success: false,
+                message: "Your store must be approved first.",
+            });
+        }
         return res.status(400).json({
             success: false,
             message: error instanceof Error ? error.message : "Failed to update product.",
@@ -159,18 +167,25 @@ export const updateProduct = async (req, res) => {
 // DELETE /api/products/:productId
 export const deleteProduct = async (req, res) => {
     try {
+        const managerEmail = req.user?.email;
         const productId = req.params.productId;
+        if (!managerEmail) {
+            return res.status(401).json({
+                success: false,
+                message: "Please login first.",
+            });
+        }
         if (typeof productId !== "string") {
             return res.status(400).json({
                 success: false,
                 message: "Invalid product ID.",
             });
         }
-        const deleted = await productService.deleteProduct(productId);
+        const deleted = await productService.deleteProduct(productId, managerEmail);
         if (!deleted) {
             return res.status(404).json({
                 success: false,
-                message: "Product not found.",
+                message: "Product not found in your store.",
             });
         }
         return res.status(200).json({
@@ -180,6 +195,13 @@ export const deleteProduct = async (req, res) => {
         });
     }
     catch (error) {
+        if (error instanceof Error &&
+            error.message === "APPROVED_STORE_NOT_FOUND") {
+            return res.status(403).json({
+                success: false,
+                message: "Your store must be approved first.",
+            });
+        }
         return res.status(400).json({
             success: false,
             message: error instanceof Error ? error.message : "Failed to delete product.",

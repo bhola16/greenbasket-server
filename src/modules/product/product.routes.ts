@@ -1,4 +1,5 @@
 import { Router } from "express";
+
 import {
   createProduct,
   deleteProduct,
@@ -9,8 +10,11 @@ import {
   getProductById,
 } from "./product.controller.js";
 
+import { verifyManager } from "../../middleware/verifyManager.js";
+
 const router = Router();
 
+// Public routes
 router.get("/", getAllProducts);
 
 router.get("/categories", getProductCategories);
@@ -19,10 +23,11 @@ router.get("/store/:storeId", getProductsByStore);
 
 router.get("/:productId", getProductById);
 
-router.post("/", createProduct);
+// Protected manager routes
+router.post("/", verifyManager, createProduct);
 
-router.patch("/:productId", updateProduct);
+router.patch("/:productId", verifyManager, updateProduct);
 
-router.delete("/:productId", deleteProduct);
+router.delete("/:productId", verifyManager, deleteProduct);
 
 export default router;
