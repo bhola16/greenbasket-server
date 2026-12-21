@@ -1,7 +1,7 @@
 import { stripe } from "../../config/stripe.js";
-import { createOrder, saveStripeSession, confirmOrder, failOrder, } from "../order/order.service.js";
-export const createCheckoutSession = async (userId, deliveryAddress) => {
-    const order = await createOrder(userId, deliveryAddress);
+import { confirmOrder, createOrder, failOrder, saveStripeSession, } from "../order/order.service.js";
+export const createCheckoutSession = async (userId, deliveryAddress, buyNow) => {
+    const order = await createOrder(userId, deliveryAddress, buyNow);
     const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items: order.items.map((item) => ({

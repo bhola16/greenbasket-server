@@ -34,6 +34,7 @@ export const addToCart = async (userId, userName, productId, quantity = 1) => {
         stockQuantity: stock,
         quantity,
         subtotal: price * quantity,
+        storeId: product.storeId.toString(),
     };
     const carts = cartCollection();
     // Create the cart if it does not exist.
@@ -175,6 +176,7 @@ export const updateCartItem = async (userId, productId, quantity) => {
     const price = Math.max(0, regularPrice - discount);
     const updatedItem = {
         ...existingItem,
+        storeId: product.storeId.toString(),
         quantity,
         price,
         regularPrice,

@@ -22,8 +22,6 @@ export const getManagerOrdersController = async (
 
     const orders = await getManagerOrders(email);
 
-    // console.log("Manager orders:", orders);
-
     return res.status(200).json({
       success: true,
       data: orders,
@@ -38,14 +36,14 @@ export const getManagerOrdersController = async (
   }
 };
 
-// Update manager order status
+// Update individual product order status
 export const updateManagerOrderStatusController = async (
   req: ManagerRequest,
   res: Response,
 ) => {
   try {
     const email = req.user?.email;
-    const { orderId } = req.params;
+    const { orderId, productId } = req.params;
     const { status } = req.body;
 
     if (!email) {
@@ -55,18 +53,34 @@ export const updateManagerOrderStatusController = async (
       });
     }
 
-    if (typeof orderId !== "string" || typeof status !== "string") {
+    if (
+      typeof orderId !== "string" ||
+      typeof productId !== "string" ||
+      typeof status !== "string"
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Order ID and status are required.",
+        message: "Order ID, product ID and status are required.",
       });
     }
 
-    await updateManagerOrderStatus(email, orderId, status as OrderStatus);
+    if (status !== "ACCEPTED" && status !== "REJECTED") {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product order status.",
+      });
+    }
+
+    await updateManagerOrderStatus(
+      email,
+      orderId,
+      productId,
+      status as OrderStatus,
+    );
 
     return res.status(200).json({
       success: true,
-      message: "Order status updated successfully.",
+      message: `Product order ${status.toLowerCase()} successfully.`,
     });
   } catch (error) {
     console.error("Update manager order error:", error);
@@ -74,7 +88,9 @@ export const updateManagerOrderStatusController = async (
     return res.status(400).json({
       success: false,
       message:
-        error instanceof Error ? error.message : "Failed to update order.",
+        error instanceof Error
+          ? error.message
+          : "Failed to update product order.",
     });
   }
 };

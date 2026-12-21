@@ -2,7 +2,7 @@ import { createCheckoutSession, handleStripeWebhook, } from "./payment.service.j
 export const createPaymentController = async (req, res) => {
     try {
         const userId = req.user?.id;
-        const { deliveryAddress } = req.body;
+        const { deliveryAddress, buyNow } = req.body;
         if (!userId) {
             return res.status(401).json({
                 success: false,
@@ -17,7 +17,7 @@ export const createPaymentController = async (req, res) => {
                 message: "Delivery address is required.",
             });
         }
-        const session = await createCheckoutSession(userId, deliveryAddress);
+        const session = await createCheckoutSession(userId, deliveryAddress, buyNow);
         return res.status(200).json({
             success: true,
             data: session,
@@ -33,15 +33,13 @@ export const createPaymentController = async (req, res) => {
     }
 };
 export const stripeWebhookController = async (req, res) => {
-    console.log("Webhook received");
-    console.log("Is raw body:", Buffer.isBuffer(req.body));
     const signature = req.headers["stripe-signature"];
     if (typeof signature !== "string") {
         return res.status(400).send("Missing Stripe signature");
     }
     try {
         await handleStripeWebhook(req.body, signature);
-        console.log("Webhook processed successfully");
+        console.log("Stripe webhook processed successfully");
         return res.status(200).json({
             received: true,
         });

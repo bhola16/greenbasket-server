@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { verifyCustomer } from "../../middleware/verifyCustomer.js";
 import { verifyManager } from "../../middleware/verifyManager.js";
+
 import {
   getManagerOrdersController,
   updateManagerOrderStatusController,
 } from "./managerOrder.controller.js";
+
 import {
   cancelCustomerOrderController,
   getCustomerOrdersController,
@@ -21,8 +23,9 @@ router.patch("/:orderId/cancel", verifyCustomer, cancelCustomerOrderController);
 // Manager routes
 router.get("/manager", verifyManager, getManagerOrdersController);
 
+// Update individual product order status
 router.patch(
-  "/manager/:orderId/status",
+  "/manager/:orderId/items/:productId/status",
   verifyManager,
   updateManagerOrderStatusController,
 );

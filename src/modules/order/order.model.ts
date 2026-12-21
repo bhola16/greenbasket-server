@@ -11,15 +11,13 @@ export interface DeliveryAddress {
 export type OrderStatus =
   | "PENDING"
   | "CONFIRMED"
-  | "PROCESSING"
-  | "READY_FOR_DELIVERY"
-  | "OUT_FOR_DELIVERY"
+  | "ACCEPTED"
+  | "REJECTED"
   | "CANCELLED";
 
-export interface StoreOrderStatus {
-  storeId: string;
-  status: OrderStatus;
-  updatedAt: Date;
+export interface OrderItem extends CartItem {
+  status: "CONFIRMED" | "ACCEPTED" | "REJECTED";
+  updatedAt?: Date;
 }
 
 export interface Order {
@@ -29,12 +27,11 @@ export interface Order {
   userName: string;
 
   deliveryAddress: DeliveryAddress;
-  items: CartItem[];
+  items: OrderItem[];
 
   totalPrice: number;
 
   orderStatus: OrderStatus;
-  storeStatuses?: StoreOrderStatus[];
 
   paymentStatus: "UNPAID" | "PAID" | "FAILED";
   paymentMethod: "STRIPE";

@@ -8,5 +8,9 @@ export const ensureOrderIndexes = async () => {
         createdAt: -1,
     });
     await orders.createIndex({ stripeSessionId: 1 }, { unique: true, sparse: true });
+    await orders.createIndex({
+        "items.storeId": 1,
+        createdAt: -1,
+    });
 };
 //# sourceMappingURL=order.model.js.map
