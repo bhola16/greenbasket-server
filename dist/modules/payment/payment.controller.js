@@ -33,21 +33,22 @@ export const createPaymentController = async (req, res) => {
     }
 };
 export const stripeWebhookController = async (req, res) => {
+    console.log("Webhook received");
+    console.log("Is raw body:", Buffer.isBuffer(req.body));
     const signature = req.headers["stripe-signature"];
     if (typeof signature !== "string") {
         return res.status(400).send("Missing Stripe signature");
     }
     try {
         await handleStripeWebhook(req.body, signature);
+        console.log("Webhook processed successfully");
         return res.status(200).json({
             received: true,
         });
     }
     catch (error) {
         console.error("Stripe webhook error:", error);
-        return res
-            .status(400)
-            .send(error instanceof Error ? error.message : "Webhook failed");
+        return res.status(400).send("Webhook failed");
     }
 };
 //# sourceMappingURL=payment.controller.js.map
