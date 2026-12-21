@@ -1,9 +1,11 @@
 import type { Response } from "express";
+import { ObjectId } from "mongodb";
+
 import type { CustomerRequest } from "../../middleware/verifyCustomer.js";
 
 import { cancelCustomerOrder, getCustomerOrders } from "./order.service.js";
 
-// Get customer orders
+// Get customer orders with product status counts
 export const getCustomerOrdersController = async (
   req: CustomerRequest,
   res: Response,
@@ -50,7 +52,7 @@ export const cancelCustomerOrderController = async (
       });
     }
 
-    if (typeof orderId !== "string") {
+    if (typeof orderId !== "string" || !ObjectId.isValid(orderId)) {
       return res.status(400).json({
         success: false,
         message: "Invalid order ID.",

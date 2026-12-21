@@ -11,7 +11,59 @@ import {
   type Order,
   type OrderItem,
   type OrderStatus,
+  type ProductStatus,
 } from "./order.model.js";
+
+// Allowed product status transitions
+const allowedTransitions: Record<ProductStatus, ProductStatus[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["READY_FOR_DELIVERY", "CANCELLED"],
+  READY_FOR_DELIVERY: ["OUT_FOR_DELIVERY"],
+  OUT_FOR_DELIVERY: [],
+  CANCELLED: [],
+};
+
+// Calculate overall order status
+const calculateOrderStatus = (items: OrderItem[]): OrderStatus => {
+  const activeItems = items.filter((item) => item.status !== "CANCELLED");
+
+  if (activeItems.length === 0) {
+    return "CANCELLED";
+  }
+
+  const statusPriority: OrderStatus[] = [
+    "PENDING",
+    "CONFIRMED",
+    "PROCESSING",
+    "READY_FOR_DELIVERY",
+    "OUT_FOR_DELIVERY",
+  ];
+
+  return (
+    statusPriority.find((status) =>
+      activeItems.some((item) => item.status === status),
+    ) ?? "PENDING"
+  );
+};
+
+// Calculate product status counts
+const getStatusCounts = (items: OrderItem[]) => {
+  const counts: Record<ProductStatus, number> = {
+    PENDING: 0,
+    CONFIRMED: 0,
+    PROCESSING: 0,
+    READY_FOR_DELIVERY: 0,
+    OUT_FOR_DELIVERY: 0,
+    CANCELLED: 0,
+  };
+
+  for (const item of items) {
+    counts[item.status] += 1;
+  }
+
+  return counts;
+};
 
 // Create order
 export const createOrder = async (
@@ -92,7 +144,8 @@ export const createOrder = async (
       quantity: item.quantity,
       subtotal: Math.round(price * item.quantity * 100) / 100,
 
-      status: "CONFIRMED",
+      // Waiting for store manager confirmation
+      status: "PENDING",
     });
   }
 
@@ -139,6 +192,7 @@ export const saveStripeSession = async (orderId: string, sessionId: string) => {
 };
 
 // Confirm paid order
+// Confirm paid order
 export const confirmOrder = async (
   sessionId: string,
   paymentIntentId: string,
@@ -156,10 +210,9 @@ export const confirmOrder = async (
         { session },
       );
 
-      if (!order) {
-        console.log("Order not found or already processed:", sessionId);
-        return;
-      }
+      if (!order) return;
+
+      const now = new Date();
 
       // Deduct product stock
       for (const item of order.items) {
@@ -168,24 +221,9 @@ export const confirmOrder = async (
             _id: new ObjectId(item.productId),
             stock: { $gte: item.quantity },
           },
-          [
-            {
-              $set: {
-                stock: { $subtract: ["$stock", item.quantity] },
-              },
-            },
-            {
-              $set: {
-                status: {
-                  $cond: {
-                    if: { $eq: ["$stock", 0] },
-                    then: "unavailable",
-                    else: "$status",
-                  },
-                },
-              },
-            },
-          ],
+          {
+            $inc: { stock: -item.quantity },
+          },
           { session },
         );
 
@@ -194,9 +232,7 @@ export const confirmOrder = async (
         }
       }
 
-      const now = new Date();
-
-      // Confirm paid order
+      // Update payment status only
       await orderCollection().updateOne(
         {
           _id: order._id,
@@ -205,9 +241,7 @@ export const confirmOrder = async (
         },
         {
           $set: {
-            orderStatus: "CONFIRMED",
             paymentStatus: "PAID",
-            "items.$[].status": "CONFIRMED",
             stripePaymentIntentId: paymentIntentId,
             paidAt: now,
             updatedAt: now,
@@ -215,52 +249,7 @@ export const confirmOrder = async (
         },
         { session },
       );
-
-      // Remove purchased items from cart
-      if (order.checkoutType !== "BUY_NOW") {
-        const carts = cartCollection();
-
-        const cart = await carts.findOne({ userId: order.userId }, { session });
-
-        if (cart) {
-          const remainingItems = cart.items.flatMap((item) => {
-            const purchased = order.items.find(
-              (p) => p.productId === item.productId,
-            );
-
-            if (!purchased) return [item];
-
-            const quantity = item.quantity - purchased.quantity;
-
-            if (quantity <= 0) return [];
-
-            return [
-              {
-                ...item,
-                quantity,
-                subtotal: Math.round(item.price * quantity * 100) / 100,
-              },
-            ];
-          });
-
-          await carts.updateOne(
-            { userId: order.userId },
-            {
-              $set: {
-                items: remainingItems,
-                updatedAt: now,
-              },
-            },
-            { session },
-          );
-        }
-      }
     });
-
-    console.log("Order transaction completed:", sessionId);
-  } catch (error) {
-    console.error("Confirm order error:", error);
-    throw error;
   } finally {
     await session.endSession();
   }
@@ -290,7 +279,15 @@ export const failOrder = async (sessionId: string) => {
 
 // Get customer orders
 export const getCustomerOrders = async (userId: string) => {
-  return orderCollection().find({ userId }).sort({ createdAt: -1 }).toArray();
+  const orders = await orderCollection()
+    .find({ userId })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return orders.map((order) => ({
+    ...order,
+    statusCounts: getStatusCounts(order.items),
+  }));
 };
 
 // Cancel customer order
@@ -366,7 +363,7 @@ const getManagerStore = async (email: string) => {
   return store;
 };
 
-// Get manager orders (product-wise)
+// Get manager orders
 export const getManagerOrders = async (email: string) => {
   const store = await getManagerStore(email);
   const storeId = store._id!.toString();
@@ -379,28 +376,34 @@ export const getManagerOrders = async (email: string) => {
     .sort({ createdAt: -1 })
     .toArray();
 
-  return orders.flatMap((order) =>
-    order.items
-      .filter((item) => item.storeId === storeId)
-      .map((item) => ({
-        _id: order._id,
-        customerName: order.deliveryAddress.customerName,
-        deliveryAddress: order.deliveryAddress,
-        createdAt: order.createdAt,
-        item,
-        totalPrice: item.subtotal,
-        paymentStatus: order.paymentStatus,
-        orderStatus: item.status ?? "CONFIRMED",
-      })),
-  );
+  return orders.map((order) => {
+    // Return only this manager's products
+    const items = order.items.filter((item) => item.storeId === storeId);
+
+    return {
+      _id: order._id,
+      customerName: order.deliveryAddress.customerName,
+      deliveryAddress: order.deliveryAddress,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      items,
+      totalPrice:
+        Math.round(
+          items.reduce((total, item) => total + item.subtotal, 0) * 100,
+        ) / 100,
+      paymentStatus: order.paymentStatus,
+      orderStatus: calculateOrderStatus(items),
+      statusCounts: getStatusCounts(items),
+    };
+  });
 };
 
-// Update individual product order status
+// Update individual product status
 export const updateManagerOrderStatus = async (
   email: string,
   orderId: string,
   productId: string,
-  status: OrderStatus,
+  status: ProductStatus,
 ) => {
   if (!ObjectId.isValid(orderId)) {
     throw new Error("Invalid order ID.");
@@ -410,43 +413,80 @@ export const updateManagerOrderStatus = async (
     throw new Error("Invalid product ID.");
   }
 
-  const allowedStatuses: OrderStatus[] = ["ACCEPTED", "REJECTED"];
-
-  if (!allowedStatuses.includes(status)) {
-    throw new Error("Invalid order status.");
+  if (!Object.hasOwn(allowedTransitions, status)) {
+    throw new Error("Invalid product status.");
   }
 
   const store = await getManagerStore(email);
   const storeId = store._id!.toString();
 
+  const order = await orderCollection().findOne({
+    _id: new ObjectId(orderId),
+    "items.storeId": storeId,
+    paymentStatus: "PAID",
+  });
+
+  if (!order) {
+    throw new Error("Order not found or access denied.");
+  }
+
+  // Find the specific product belonging to this store
+  const product = order.items.find(
+    (item) => item.productId === productId && item.storeId === storeId,
+  );
+
+  if (!product) {
+    throw new Error("Product not found or access denied.");
+  }
+
+  const currentStatus = product.status;
+
+  // Validate status transition
+  if (!allowedTransitions[currentStatus]?.includes(status)) {
+    throw new Error(`Cannot change status from ${currentStatus} to ${status}.`);
+  }
+
   const now = new Date();
 
+  // Update only the selected product
+  const updatedItems = order.items.map((item) =>
+    item.productId === productId && item.storeId === storeId
+      ? {
+          ...item,
+          status,
+          updatedAt: now,
+        }
+      : item,
+  );
+
+  // Calculate overall order status
+  const overallStatus = calculateOrderStatus(updatedItems);
+
+  // Prevent concurrent updates from overwriting each other
   const result = await orderCollection().updateOne(
     {
       _id: new ObjectId(orderId),
       paymentStatus: "PAID",
-
-      items: {
-        $elemMatch: {
-          productId,
-          storeId,
-          status: "CONFIRMED",
-        },
-      },
+      updatedAt: order.updatedAt,
     },
     {
       $set: {
-        "items.$.status": status,
-        "items.$.updatedAt": now,
+        items: updatedItems,
+        orderStatus: overallStatus,
         updatedAt: now,
       },
     },
   );
 
   if (!result.matchedCount) {
-    throw new Error("Product not found, already reviewed, or access denied.");
+    throw new Error("Order status changed. Please refresh.");
   }
 
-  return result;
+  return {
+    orderId,
+    productId,
+    status,
+    orderStatus: overallStatus,
+    message: "Product status updated successfully.",
+  };
 };
-

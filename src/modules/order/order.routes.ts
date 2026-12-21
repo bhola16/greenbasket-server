@@ -20,12 +20,12 @@ router.get("/", verifyCustomer, getCustomerOrdersController);
 // Cancel customer order
 router.patch("/:orderId/cancel", verifyCustomer, cancelCustomerOrderController);
 
-// Manager routes
+// Get manager orders
 router.get("/manager", verifyManager, getManagerOrdersController);
 
-// Update individual product order status
+// Update individual product status
 router.patch(
-  "/manager/:orderId/items/:productId/status",
+  "/manager/:orderId/status",
   verifyManager,
   updateManagerOrderStatusController,
 );
