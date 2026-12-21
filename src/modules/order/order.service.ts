@@ -13,16 +13,29 @@ import { stripe } from "../../config/stripe.js";
 export const createOrder = async (
   userId: string,
   deliveryAddress: DeliveryAddress,
+  buyNow?: {
+    productId: string;
+    quantity: number;
+  },
 ) => {
-  const cart = await getCart(userId);
+  const cart = buyNow ? null : await getCart(userId);
 
-  if (!cart || cart.items.length === 0) {
+  if (!buyNow && (!cart || cart.items.length === 0)) {
     throw new Error("Your cart is empty");
   }
 
+  const itemsToPurchase = buyNow
+    ? [
+        {
+          productId: buyNow.productId,
+          quantity: buyNow.quantity,
+        },
+      ]
+    : cart!.items;
+
   const validatedItems: CartItem[] = [];
 
-  for (const item of cart.items) {
+  for (const item of itemsToPurchase) {
     if (!ObjectId.isValid(item.productId)) {
       throw new Error("Invalid product ID");
     }
@@ -32,18 +45,18 @@ export const createOrder = async (
     });
 
     if (!product || product.status !== "available") {
-      throw new Error(`${item.name} is unavailable`);
+      throw new Error("Product is unavailable");
     }
 
     const stock = Number(product.stock);
 
     if (
-      !Number.isInteger(item.quantity) ||
+      !Number.isSafeInteger(item.quantity) ||
       item.quantity < 1 ||
       !Number.isFinite(stock) ||
       item.quantity > stock
     ) {
-      throw new Error(`Insufficient stock for ${item.name}`);
+      throw new Error(`Insufficient stock for ${product.name}`);
     }
 
     const regularPrice = Number(product.price);
@@ -85,10 +98,11 @@ export const createOrder = async (
 
   const order: Order = {
     userId,
-    userName: cart.userName,
+    userName: cart?.userName ?? deliveryAddress.customerName,
     deliveryAddress,
     items: validatedItems,
     totalPrice,
+    checkoutType: buyNow ? "BUY_NOW" : "CART",
     orderStatus: "PENDING",
     paymentStatus: "UNPAID",
     paymentMethod: "STRIPE",
@@ -194,42 +208,44 @@ export const confirmOrder = async (
         { session },
       );
 
-      // Remove purchased quantities from cart
-      const carts = cartCollection();
+      // Only remove purchased items for cart checkout
+      if (order.checkoutType !== "BUY_NOW") {
+        const carts = cartCollection();
 
-      const cart = await carts.findOne({ userId: order.userId }, { session });
+        const cart = await carts.findOne({ userId: order.userId }, { session });
 
-      if (cart) {
-        const remainingItems = cart.items.flatMap((item) => {
-          const purchased = order.items.find(
-            (p) => p.productId === item.productId,
-          );
+        if (cart) {
+          const remainingItems = cart.items.flatMap((item) => {
+            const purchased = order.items.find(
+              (p) => p.productId === item.productId,
+            );
 
-          if (!purchased) return [item];
+            if (!purchased) return [item];
 
-          const quantity = item.quantity - purchased.quantity;
+            const quantity = item.quantity - purchased.quantity;
 
-          if (quantity <= 0) return [];
+            if (quantity <= 0) return [];
 
-          return [
+            return [
+              {
+                ...item,
+                quantity,
+                subtotal: Math.round(item.price * quantity * 100) / 100,
+              },
+            ];
+          });
+
+          await carts.updateOne(
+            { userId: order.userId },
             {
-              ...item,
-              quantity,
-              subtotal: Math.round(item.price * quantity * 100) / 100,
+              $set: {
+                items: remainingItems,
+                updatedAt: now,
+              },
             },
-          ];
-        });
-
-        await carts.updateOne(
-          { userId: order.userId },
-          {
-            $set: {
-              items: remainingItems,
-              updatedAt: now,
-            },
-          },
-          { session },
-        );
+            { session },
+          );
+        }
       }
     });
 

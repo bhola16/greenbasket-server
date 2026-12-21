@@ -25,6 +25,7 @@ export interface Order {
 
   paymentMethod: "STRIPE";
 
+  checkoutType?: "CART" | "BUY_NOW";
   stripeSessionId?: string;
   stripePaymentIntentId?: string;
 

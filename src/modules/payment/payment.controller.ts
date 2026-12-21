@@ -11,7 +11,7 @@ export const createPaymentController = async (
 ) => {
   try {
     const userId = req.user?.id;
-    const { deliveryAddress } = req.body;
+    const { deliveryAddress, buyNow } = req.body;
 
     if (!userId) {
       return res.status(401).json({
@@ -31,7 +31,7 @@ export const createPaymentController = async (
       });
     }
 
-    const session = await createCheckoutSession(userId, deliveryAddress);
+    const session = await createCheckoutSession(userId, deliveryAddress, buyNow);
 
     return res.status(200).json({
       success: true,
@@ -49,8 +49,7 @@ export const createPaymentController = async (
 };
 
 export const stripeWebhookController = async (req: Request, res: Response) => {
-  console.log("Webhook received");
-  console.log("Is raw body:", Buffer.isBuffer(req.body));
+ 
 
   const signature = req.headers["stripe-signature"];
 
@@ -61,13 +60,11 @@ export const stripeWebhookController = async (req: Request, res: Response) => {
   try {
     await handleStripeWebhook(req.body, signature);
 
-    console.log("Webhook processed successfully");
 
     return res.status(200).json({
       received: true,
     });
   } catch (error) {
-    console.error("Stripe webhook error:", error);
 
     return res.status(400).send("Webhook failed");
   }

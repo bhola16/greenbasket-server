@@ -1,17 +1,23 @@
 import { stripe } from "../../config/stripe.js";
-import {
-  createOrder,
-  saveStripeSession,
-  confirmOrder,
-  failOrder,
-} from "../order/order.service.js";
 import type { DeliveryAddress } from "../order/order.model.js";
+import {
+  confirmOrder,
+  createOrder,
+  failOrder,
+  saveStripeSession,
+} from "../order/order.service.js";
+
+export type BuyNowItem = {
+  productId: string;
+  quantity: number;
+};
 
 export const createCheckoutSession = async (
   userId: string,
   deliveryAddress: DeliveryAddress,
+  buyNow?: BuyNowItem,
 ) => {
-  const order = await createOrder(userId, deliveryAddress);
+  const order = await createOrder(userId, deliveryAddress, buyNow);
 
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
@@ -27,7 +33,6 @@ export const createCheckoutSession = async (
       quantity: item.quantity,
     })),
 
-    
     metadata: {
       orderId: order._id.toString(),
       userId,
