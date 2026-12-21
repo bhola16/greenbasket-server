@@ -3,6 +3,7 @@ import { db } from "../../config/db.js";
 
 export interface CartItem {
   productId: string;
+  storeId: string;
   name: string;
   image: string;
   category: string;

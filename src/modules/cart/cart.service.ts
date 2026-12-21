@@ -46,6 +46,7 @@ export const addToCart = async (
     stockQuantity: stock,
     quantity,
     subtotal: price * quantity,
+    storeId: product.storeId.toString(),
   };
 
   const carts = cartCollection();
@@ -223,6 +224,7 @@ export const updateCartItem = async (
 
   const updatedItem: CartItem = {
     ...existingItem,
+    storeId: product.storeId.toString(),
     quantity,
     price,
     regularPrice,

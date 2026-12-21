@@ -8,6 +8,20 @@ export interface DeliveryAddress {
   address: string;
 }
 
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "READY_FOR_DELIVERY"
+  | "OUT_FOR_DELIVERY"
+  | "CANCELLED";
+
+export interface StoreOrderStatus {
+  storeId: string;
+  status: OrderStatus;
+  updatedAt: Date;
+}
+
 export interface Order {
   _id?: ObjectId;
 
@@ -19,10 +33,10 @@ export interface Order {
 
   totalPrice: number;
 
-  orderStatus: "PENDING" | "CONFIRMED" | "CANCELLED";
+  orderStatus: OrderStatus;
+  storeStatuses?: StoreOrderStatus[];
 
   paymentStatus: "UNPAID" | "PAID" | "FAILED";
-
   paymentMethod: "STRIPE";
 
   checkoutType?: "CART" | "BUY_NOW";
@@ -48,4 +62,9 @@ export const ensureOrderIndexes = async () => {
     { stripeSessionId: 1 },
     { unique: true, sparse: true },
   );
+
+  await orders.createIndex({
+    "items.storeId": 1,
+    createdAt: -1,
+  });
 };

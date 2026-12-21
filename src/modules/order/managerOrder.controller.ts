@@ -1,0 +1,80 @@
+import type { Response } from "express";
+import type { ManagerRequest } from "../../middleware/verifyManager.js";
+
+import { getManagerOrders, updateManagerOrderStatus } from "./order.service.js";
+
+import type { OrderStatus } from "./order.model.js";
+
+// Get manager orders
+export const getManagerOrdersController = async (
+  req: ManagerRequest,
+  res: Response,
+) => {
+  try {
+    const email = req.user?.email;
+
+    if (!email) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
+
+    const orders = await getManagerOrders(email);
+
+    // console.log("Manager orders:", orders);
+
+    return res.status(200).json({
+      success: true,
+      data: orders,
+    });
+  } catch (error) {
+    console.error("Get manager orders error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch manager orders.",
+    });
+  }
+};
+
+// Update manager order status
+export const updateManagerOrderStatusController = async (
+  req: ManagerRequest,
+  res: Response,
+) => {
+  try {
+    const email = req.user?.email;
+    const { orderId } = req.params;
+    const { status } = req.body;
+
+    if (!email) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
+
+    if (typeof orderId !== "string" || typeof status !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Order ID and status are required.",
+      });
+    }
+
+    await updateManagerOrderStatus(email, orderId, status as OrderStatus);
+
+    return res.status(200).json({
+      success: true,
+      message: "Order status updated successfully.",
+    });
+  } catch (error) {
+    console.error("Update manager order error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message:
+        error instanceof Error ? error.message : "Failed to update order.",
+    });
+  }
+};
