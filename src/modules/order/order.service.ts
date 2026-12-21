@@ -134,7 +134,12 @@ export const confirmOrder = async (
         { session },
       );
 
-      if (!order) return;
+      if (!order) {
+        console.error("Order not found or already processed:", sessionId);
+        return;
+      }
+
+      console.log("Order found:", order._id);
 
       // Deduct product stock
       for (const item of order.items) {
@@ -227,6 +232,11 @@ export const confirmOrder = async (
         );
       }
     });
+
+    console.log("Order transaction completed:", sessionId);
+  } catch (error) {
+    console.error("Confirm order error:", error);
+    throw error;
   } finally {
     await session.endSession();
   }
