@@ -22,6 +22,7 @@ export const applyForStore = async (req: Request, res: Response) => {
       typeof storeName !== "string" ||
       typeof address !== "string" ||
       typeof phone !== "string" ||
+      (description !== undefined && typeof description !== "string") ||
       !managerEmail.trim() ||
       !storeName.trim() ||
       !address.trim() ||
@@ -29,7 +30,7 @@ export const applyForStore = async (req: Request, res: Response) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Manager email, store name, address, and phone are required.",
+        message: "Invalid store application data.",
       });
     }
 
@@ -47,7 +48,6 @@ export const applyForStore = async (req: Request, res: Response) => {
       data: store,
     });
   } catch (error: any) {
-    console.error("Apply for store error:", error);
     if (error.message === "MANAGER_NOT_FOUND") {
       return res.status(404).json({
         success: false,
@@ -117,13 +117,14 @@ export const resubmitStoreApplication = async (req: Request, res: Response) => {
       typeof storeName !== "string" ||
       typeof address !== "string" ||
       typeof phone !== "string" ||
+      (description !== undefined && typeof description !== "string") ||
       !storeName.trim() ||
       !address.trim() ||
       !phone.trim()
     ) {
       return res.status(400).json({
         success: false,
-        message: "Store name, address, and phone are required.",
+        message: "Invalid store application data.",
       });
     }
 
@@ -218,7 +219,7 @@ export const updateStoreStatus = async (req: Request, res: Response) => {
     const store = await updateStoreStatusService(
       storeId,
       status as StoreStatus,
-      rejectionReason,
+      status === "rejected" ? rejectionReason : undefined,
     );
 
     if (!store) {

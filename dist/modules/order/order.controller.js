@@ -1,5 +1,6 @@
+import { ObjectId } from "mongodb";
 import { cancelCustomerOrder, getCustomerOrders } from "./order.service.js";
-// Get customer orders
+// Get customer orders with product status counts
 export const getCustomerOrdersController = async (req, res) => {
     try {
         const userId = req.user?.id;
@@ -34,7 +35,7 @@ export const cancelCustomerOrderController = async (req, res) => {
                 message: "Please login first.",
             });
         }
-        if (typeof orderId !== "string") {
+        if (typeof orderId !== "string" || !ObjectId.isValid(orderId)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid order ID.",

@@ -37,7 +37,10 @@ export const handleStripeWebhook = async (body, signature) => {
                 const paymentIntentId = typeof session.payment_intent === "string"
                     ? session.payment_intent
                     : session.payment_intent?.id;
-                await confirmOrder(session.id, paymentIntentId || "");
+                if (!paymentIntentId) {
+                    throw new Error("Missing payment intent ID.");
+                }
+                await confirmOrder(session.id, paymentIntentId);
             }
             break;
         }
@@ -46,6 +49,8 @@ export const handleStripeWebhook = async (body, signature) => {
             await failOrder(event.data.object.id);
             break;
         }
+        default:
+            break;
     }
 };
 //# sourceMappingURL=payment.service.js.map

@@ -23,7 +23,7 @@ export const applyForStoreService = async (data) => {
     const store = {
         managerEmail,
         storeName: data.storeName.trim(),
-        description: data.description?.trim() || "",
+        description: typeof data.description === "string" ? data.description.trim() : "",
         address: data.address.trim(),
         phone: data.phone.trim(),
         status: "pending",
@@ -50,7 +50,7 @@ export const updateRejectedStoreService = async (managerEmail, data) => {
     }, {
         $set: {
             storeName: data.storeName.trim(),
-            description: data.description?.trim() || "",
+            description: typeof data.description === "string" ? data.description.trim() : "",
             address: data.address.trim(),
             phone: data.phone.trim(),
             status: "pending",
@@ -78,9 +78,12 @@ export const updateStoreStatusService = async (storeId, status, rejectionReason)
     }, {
         $set: {
             status,
-            rejectionReason: status === "rejected" ? rejectionReason?.trim() || "" : "",
             updatedAt: new Date(),
+            ...(status === "rejected"
+                ? { rejectionReason: rejectionReason?.trim() || "" }
+                : {}),
         },
+        ...(status !== "rejected" ? { $unset: { rejectionReason: "" } } : {}),
     }, {
         returnDocument: "after",
     });

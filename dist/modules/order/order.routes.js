@@ -8,9 +8,9 @@ const router = Router();
 router.get("/", verifyCustomer, getCustomerOrdersController);
 // Cancel customer order
 router.patch("/:orderId/cancel", verifyCustomer, cancelCustomerOrderController);
-// Manager routes
+// Get manager orders
 router.get("/manager", verifyManager, getManagerOrdersController);
-// Update individual product order status
-router.patch("/manager/:orderId/items/:productId/status", verifyManager, updateManagerOrderStatusController);
+// Update individual product status
+router.patch("/manager/:orderId/status", verifyManager, updateManagerOrderStatusController);
 export default router;
 //# sourceMappingURL=order.routes.js.map

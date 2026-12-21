@@ -16,52 +16,63 @@ export const getManagerOrdersController = async (req, res) => {
         });
     }
     catch (error) {
-        console.error("Get manager orders error:", error);
-        return res.status(500).json({
+        return res.status(400).json({
             success: false,
-            message: "Failed to fetch manager orders.",
+            message: error instanceof Error ? error.message : "Failed to fetch orders.",
         });
     }
 };
-// Update individual product order status
+// Update individual product status
 export const updateManagerOrderStatusController = async (req, res) => {
     try {
         const email = req.user?.email;
-        const { orderId, productId } = req.params;
-        const { status } = req.body;
+        const { orderId } = req.params;
+        const { productId, status } = req.body;
         if (!email) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
             });
         }
-        if (typeof orderId !== "string" ||
-            typeof productId !== "string" ||
-            typeof status !== "string") {
+        if (typeof orderId !== "string") {
             return res.status(400).json({
                 success: false,
-                message: "Order ID, product ID and status are required.",
+                message: "Invalid order ID.",
             });
         }
-        if (status !== "ACCEPTED" && status !== "REJECTED") {
+        if (typeof productId !== "string" || !productId.trim()) {
             return res.status(400).json({
                 success: false,
-                message: "Invalid product order status.",
+                message: "Invalid product ID.",
             });
         }
-        await updateManagerOrderStatus(email, orderId, productId, status);
+        const validStatuses = [
+            "PENDING",
+            "CONFIRMED",
+            "PROCESSING",
+            "READY_FOR_DELIVERY",
+            "OUT_FOR_DELIVERY",
+            "CANCELLED",
+        ];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid product status.",
+            });
+        }
+        const result = await updateManagerOrderStatus(email, orderId, productId, status);
         return res.status(200).json({
             success: true,
-            message: `Product order ${status.toLowerCase()} successfully.`,
+            message: "Product status updated successfully.",
+            data: result,
         });
     }
     catch (error) {
-        console.error("Update manager order error:", error);
         return res.status(400).json({
             success: false,
             message: error instanceof Error
                 ? error.message
-                : "Failed to update product order.",
+                : "Failed to update product status.",
         });
     }
 };

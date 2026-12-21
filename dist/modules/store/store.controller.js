@@ -8,13 +8,14 @@ export const applyForStore = async (req, res) => {
             typeof storeName !== "string" ||
             typeof address !== "string" ||
             typeof phone !== "string" ||
+            (description !== undefined && typeof description !== "string") ||
             !managerEmail.trim() ||
             !storeName.trim() ||
             !address.trim() ||
             !phone.trim()) {
             return res.status(400).json({
                 success: false,
-                message: "Manager email, store name, address, and phone are required.",
+                message: "Invalid store application data.",
             });
         }
         const store = await applyForStoreService({
@@ -31,7 +32,6 @@ export const applyForStore = async (req, res) => {
         });
     }
     catch (error) {
-        console.error("Apply for store error:", error);
         if (error.message === "MANAGER_NOT_FOUND") {
             return res.status(404).json({
                 success: false,
@@ -89,12 +89,13 @@ export const resubmitStoreApplication = async (req, res) => {
         if (typeof storeName !== "string" ||
             typeof address !== "string" ||
             typeof phone !== "string" ||
+            (description !== undefined && typeof description !== "string") ||
             !storeName.trim() ||
             !address.trim() ||
             !phone.trim()) {
             return res.status(400).json({
                 success: false,
-                message: "Store name, address, and phone are required.",
+                message: "Invalid store application data.",
             });
         }
         const store = await updateRejectedStoreService(managerEmail, {
@@ -169,7 +170,7 @@ export const updateStoreStatus = async (req, res) => {
                 message: "Please provide a rejection reason.",
             });
         }
-        const store = await updateStoreStatusService(storeId, status, rejectionReason);
+        const store = await updateStoreStatusService(storeId, status, status === "rejected" ? rejectionReason : undefined);
         if (!store) {
             return res.status(404).json({
                 success: false,

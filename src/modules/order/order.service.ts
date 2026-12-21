@@ -192,7 +192,6 @@ export const saveStripeSession = async (orderId: string, sessionId: string) => {
 };
 
 // Confirm paid order
-// Confirm paid order
 export const confirmOrder = async (
   sessionId: string,
   paymentIntentId: string,
@@ -214,30 +213,11 @@ export const confirmOrder = async (
 
       const now = new Date();
 
-      // Deduct product stock
-      for (const item of order.items) {
-        const result = await db.collection("products").updateOne(
-          {
-            _id: new ObjectId(item.productId),
-            stock: { $gte: item.quantity },
-          },
-          {
-            $inc: { stock: -item.quantity },
-          },
-          { session },
-        );
-
-        if (!result.matchedCount) {
-          throw new Error(`Insufficient stock for ${item.name}`);
-        }
-      }
-
-      // Update payment status only
-      await orderCollection().updateOne(
+      // Update payment status
+      const result = await orderCollection().updateOne(
         {
           _id: order._id,
           paymentStatus: "UNPAID",
-          orderStatus: "PENDING",
         },
         {
           $set: {
@@ -249,6 +229,20 @@ export const confirmOrder = async (
         },
         { session },
       );
+
+      // Clear cart only for cart checkout
+      if (result.modifiedCount > 0 && order.checkoutType === "CART") {
+        await cartCollection().updateOne(
+          { userId: order.userId },
+          {
+            $set: {
+              items: [],
+              updatedAt: now,
+            },
+          },
+          { session },
+        );
+      }
     });
   } finally {
     await session.endSession();
@@ -420,73 +414,122 @@ export const updateManagerOrderStatus = async (
   const store = await getManagerStore(email);
   const storeId = store._id!.toString();
 
-  const order = await orderCollection().findOne({
-    _id: new ObjectId(orderId),
-    "items.storeId": storeId,
-    paymentStatus: "PAID",
-  });
+  const session = client.startSession();
 
-  if (!order) {
-    throw new Error("Order not found or access denied.");
-  }
+  try {
+    return await session.withTransaction(async () => {
+      const order = await orderCollection().findOne(
+        {
+          _id: new ObjectId(orderId),
+          "items.storeId": storeId,
+          paymentStatus: "PAID",
+        },
+        { session },
+      );
 
-  // Find the specific product belonging to this store
-  const product = order.items.find(
-    (item) => item.productId === productId && item.storeId === storeId,
-  );
+      if (!order) {
+        throw new Error("Order not found or access denied.");
+      }
 
-  if (!product) {
-    throw new Error("Product not found or access denied.");
-  }
+      const product = order.items.find(
+        (item) => item.productId === productId && item.storeId === storeId,
+      );
 
-  const currentStatus = product.status;
+      if (!product) {
+        throw new Error("Product not found or access denied.");
+      }
 
-  // Validate status transition
-  if (!allowedTransitions[currentStatus]?.includes(status)) {
-    throw new Error(`Cannot change status from ${currentStatus} to ${status}.`);
-  }
+      // Prevent invalid or duplicate status updates
+      if (!allowedTransitions[product.status]?.includes(status)) {
+        throw new Error(
+          `Cannot change status from ${product.status} to ${status}.`,
+        );
+      }
 
-  const now = new Date();
+      const now = new Date();
 
-  // Update only the selected product
-  const updatedItems = order.items.map((item) =>
-    item.productId === productId && item.storeId === storeId
-      ? {
-          ...item,
-          status,
-          updatedAt: now,
+      // Reduce stock only on confirmation
+      if (status === "CONFIRMED") {
+        if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0) {
+          throw new Error("Invalid product quantity.");
         }
-      : item,
-  );
 
-  // Calculate overall order status
-  const overallStatus = calculateOrderStatus(updatedItems);
+        const products = db.collection("products");
 
-  // Prevent concurrent updates from overwriting each other
-  const result = await orderCollection().updateOne(
-    {
-      _id: new ObjectId(orderId),
-      paymentStatus: "PAID",
-      updatedAt: order.updatedAt,
-    },
-    {
-      $set: {
-        items: updatedItems,
+        const result = await products.updateOne(
+          {
+            _id: new ObjectId(productId),
+            storeId: store._id,
+            stock: { $gte: product.quantity },
+          },
+          [
+            {
+              $set: {
+                stock: {
+                  $subtract: ["$stock", product.quantity],
+                },
+                updatedAt: now,
+              },
+            },
+            {
+              $set: {
+                status: {
+                  $cond: [{ $gt: ["$stock", 0] }, "available", "unavailable"],
+                },
+              },
+            },
+          ],
+          { session },
+        );
+
+        if (!result.matchedCount) {
+          throw new Error(`Insufficient stock for ${product.name}.`);
+        }
+      }
+
+      // Update selected product status
+      const updatedItems = order.items.map((item) =>
+        item.productId === productId && item.storeId === storeId
+          ? {
+              ...item,
+              status,
+              updatedAt: now,
+            }
+          : item,
+      );
+
+      // Calculate overall order status
+      const overallStatus = calculateOrderStatus(updatedItems);
+
+      const result = await orderCollection().updateOne(
+        {
+          _id: new ObjectId(orderId),
+          paymentStatus: "PAID",
+          updatedAt: order.updatedAt,
+        },
+        {
+          $set: {
+            items: updatedItems,
+            orderStatus: overallStatus,
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+
+      if (!result.matchedCount) {
+        throw new Error("Order status changed. Please refresh.");
+      }
+
+      return {
+        orderId,
+        productId,
+        status,
         orderStatus: overallStatus,
-        updatedAt: now,
-      },
-    },
-  );
-
-  if (!result.matchedCount) {
-    throw new Error("Order status changed. Please refresh.");
+        message: "Product status updated successfully.",
+      };
+    });
+  } finally {
+    await session.endSession();
   }
-
-  return {
-    orderId,
-    productId,
-    status,
-    orderStatus: overallStatus,
-    message: "Product status updated successfully.",
-  };
 };

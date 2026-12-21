@@ -1,5 +1,6 @@
 import { stripe } from "../../config/stripe.js";
 import type { DeliveryAddress } from "../order/order.model.js";
+
 import {
   confirmOrder,
   createOrder,
@@ -39,6 +40,7 @@ export const createCheckoutSession = async (
     },
 
     success_url: `${process.env.FRONTEND_URL}/dashboard/customer/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+
     cancel_url: `${process.env.FRONTEND_URL}/dashboard/customer/checkout/cancel`,
   });
 
@@ -68,7 +70,11 @@ export const handleStripeWebhook = async (body: Buffer, signature: string) => {
             ? session.payment_intent
             : session.payment_intent?.id;
 
-        await confirmOrder(session.id, paymentIntentId || "");
+        if (!paymentIntentId) {
+          throw new Error("Missing payment intent ID.");
+        }
+
+        await confirmOrder(session.id, paymentIntentId);
       }
 
       break;
@@ -79,5 +85,8 @@ export const handleStripeWebhook = async (body: Buffer, signature: string) => {
       await failOrder(event.data.object.id);
       break;
     }
+
+    default:
+      break;
   }
 };

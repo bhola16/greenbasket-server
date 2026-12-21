@@ -1,6 +1,6 @@
 import { ObjectId } from "mongodb";
-import { storeCollection, userCollection } from "./store.model.js";
 import type { Store, StoreStatus } from "./store.model.js";
+import { storeCollection, userCollection } from "./store.model.js";
 
 export interface ApplyStoreData {
   managerEmail: string;
@@ -46,7 +46,8 @@ export const applyForStoreService = async (data: ApplyStoreData) => {
   const store: Store = {
     managerEmail,
     storeName: data.storeName.trim(),
-    description: data.description?.trim() || "",
+    description:
+      typeof data.description === "string" ? data.description.trim() : "",
     address: data.address.trim(),
     phone: data.phone.trim(),
     status: "pending",
@@ -82,7 +83,8 @@ export const updateRejectedStoreService = async (
     {
       $set: {
         storeName: data.storeName.trim(),
-        description: data.description?.trim() || "",
+        description:
+          typeof data.description === "string" ? data.description.trim() : "",
         address: data.address.trim(),
         phone: data.phone.trim(),
         status: "pending",
@@ -121,10 +123,12 @@ export const updateStoreStatusService = async (
     {
       $set: {
         status,
-        rejectionReason:
-          status === "rejected" ? rejectionReason?.trim() || "" : "",
         updatedAt: new Date(),
+        ...(status === "rejected"
+          ? { rejectionReason: rejectionReason?.trim() || "" }
+          : {}),
       },
+      ...(status !== "rejected" ? { $unset: { rejectionReason: "" } } : {}),
     },
     {
       returnDocument: "after",
