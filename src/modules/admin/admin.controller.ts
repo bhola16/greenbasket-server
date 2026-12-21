@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import {
+  getAdminOverview,
   getAllManagers,
   reviewActivationRequest,
   updateManagerStatus,
@@ -111,6 +112,24 @@ export const handleActivationRequest = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: "Failed to review activation request.",
+    });
+  }
+};
+
+export const getOverview = async (req: Request, res: Response) => {
+  try {
+    const data = await getAdminOverview();
+
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("Admin overview error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve admin overview.",
     });
   }
 };

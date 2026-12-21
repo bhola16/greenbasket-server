@@ -1,12 +1,15 @@
 import { Router } from "express";
 import { verifyAdmin } from "../../middleware/verifyAdmin.js";
 import {
-  getManagers,
   changeManagerStatus,
+  getManagers,
+  getOverview,
   handleActivationRequest,
 } from "./admin.controller.js";
 
 const router = Router();
+
+router.get("/overview", verifyAdmin, getOverview);
 
 router.get("/managers", verifyAdmin, getManagers);
 

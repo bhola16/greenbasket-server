@@ -1,5 +1,8 @@
 import { ObjectId } from "mongodb";
 import { db } from "../../config/db.js";
+import { orderCollection } from "../order/order.model.js";
+import { productCollection } from "../product/product.model.js";
+import { storeCollection } from "../store/store.model.js";
 const userCollection = db.collection("user");
 export const getAllManagers = async () => {
     return userCollection
@@ -42,5 +45,38 @@ export const reviewActivationRequest = async (id, action) => {
             updatedAt: new Date(),
         },
     }, { returnDocument: "after" });
+};
+export const getAdminOverview = async () => {
+    const orders = orderCollection();
+    const [totalCustomers, totalStoreManagers, totalStores, totalProducts, totalOrders, pendingOrders, outForDeliveryOrders, revenue,] = await Promise.all([
+        userCollection.countDocuments({ role: "customer" }),
+        userCollection.countDocuments({ role: "manager" }),
+        storeCollection.countDocuments(),
+        productCollection.countDocuments(),
+        orders.countDocuments(),
+        orders.countDocuments({ orderStatus: "PENDING" }),
+        orders.countDocuments({ orderStatus: "OUT_FOR_DELIVERY" }),
+        orders
+            .aggregate([
+            { $match: { paymentStatus: "PAID" } },
+            {
+                $group: {
+                    _id: null,
+                    total: { $sum: "$totalPrice" },
+                },
+            },
+        ])
+            .toArray(),
+    ]);
+    return {
+        totalCustomers,
+        totalStoreManagers,
+        totalStores,
+        totalProducts,
+        totalOrders,
+        pendingOrders,
+        outForDeliveryOrders,
+        totalRevenue: revenue[0]?.total ?? 0,
+    };
 };
 //# sourceMappingURL=admin.service.js.map

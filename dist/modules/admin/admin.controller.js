@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { getAllManagers, reviewActivationRequest, updateManagerStatus, } from "./admin.service.js";
+import { getAdminOverview, getAllManagers, reviewActivationRequest, updateManagerStatus, } from "./admin.service.js";
 export const getManagers = async (req, res) => {
     try {
         const managers = await getAllManagers();
@@ -90,6 +90,22 @@ export const handleActivationRequest = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to review activation request.",
+        });
+    }
+};
+export const getOverview = async (req, res) => {
+    try {
+        const data = await getAdminOverview();
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    }
+    catch (error) {
+        console.error("Admin overview error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve admin overview.",
         });
     }
 };
