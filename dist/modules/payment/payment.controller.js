@@ -1,7 +1,7 @@
 import { createCheckoutSession, handleStripeWebhook, } from "./payment.service.js";
 export const createPaymentController = async (req, res) => {
     try {
-        const userId = req.user?.id;
+        const userId = req.user?.sub;
         const { deliveryAddress, buyNow } = req.body;
         if (!userId) {
             return res.status(401).json({

@@ -1,7 +1,8 @@
 import * as cartService from "./cart.service.js";
+// Get cart
 export const getCart = async (req, res) => {
     try {
-        const cart = await cartService.getCart(req.user.id);
+        const cart = await cartService.getCart(req.user.sub);
         res.status(200).json({
             success: true,
             data: cart ?? { items: [] },
@@ -14,10 +15,11 @@ export const getCart = async (req, res) => {
         });
     }
 };
+// Add to cart
 export const addToCart = async (req, res) => {
     try {
         const { productId, quantity = 1 } = req.body;
-        const cart = await cartService.addToCart(req.user.id, req.user.name, productId, quantity);
+        const cart = await cartService.addToCart(req.user.sub, req.user.name, productId, quantity);
         res.status(200).json({
             success: true,
             message: "Added to cart successfully",
@@ -31,9 +33,10 @@ export const addToCart = async (req, res) => {
         });
     }
 };
+// Remove from cart
 export const removeFromCart = async (req, res) => {
     try {
-        const cart = await cartService.removeFromCart(req.user.id, req.params.productId);
+        const cart = await cartService.removeFromCart(req.user.sub, req.params.productId);
         res.status(200).json({
             success: true,
             message: "Product removed",
@@ -47,9 +50,10 @@ export const removeFromCart = async (req, res) => {
         });
     }
 };
+// Clear cart
 export const clearCart = async (req, res) => {
     try {
-        const cart = await cartService.clearCart(req.user.id);
+        const cart = await cartService.clearCart(req.user.sub);
         res.status(200).json({
             success: true,
             message: "Cart cleared",
@@ -63,10 +67,11 @@ export const clearCart = async (req, res) => {
         });
     }
 };
+// Update cart item
 export const updateCartItem = async (req, res) => {
     try {
         const { quantity } = req.body;
-        const cart = await cartService.updateCartItem(req.user.id, req.params.productId, quantity);
+        const cart = await cartService.updateCartItem(req.user.sub, req.params.productId, quantity);
         res.status(200).json({
             success: true,
             message: "Cart updated successfully",

@@ -1,15 +1,26 @@
+import { ObjectId } from "mongodb";
 import { getManagerOverview } from "./manager.service.js";
 import { db } from "../../config/db.js";
 export const getOverview = async (req, res) => {
     try {
-        const email = req.user?.email;
-        if (!email) {
+        const userId = req.user?.sub;
+        if (!userId || !ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
             });
         }
-        const data = await getManagerOverview(email);
+        const manager = await db.collection("user").findOne({
+            _id: new ObjectId(userId),
+            role: "manager",
+        });
+        if (!manager) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied.",
+            });
+        }
+        const data = await getManagerOverview(manager.email);
         return res.status(200).json({
             success: true,
             message: "Manager overview retrieved successfully.",
@@ -25,19 +36,8 @@ export const getOverview = async (req, res) => {
 };
 export const requestAccountActivation = async (req, res) => {
     try {
-        const response = await fetch(`${process.env.FRONTEND_URL}/api/auth/get-session`, {
-            headers: {
-                cookie: req.headers.cookie || "",
-            },
-        });
-        if (!response.ok) {
-            return res.status(401).json({
-                success: false,
-                message: "Please login first.",
-            });
-        }
-        const session = await response.json();
-        if (!session?.user?.email) {
+        const userId = req.user?.sub;
+        if (!userId || !ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
@@ -45,7 +45,7 @@ export const requestAccountActivation = async (req, res) => {
         }
         const users = db.collection("user");
         const manager = await users.findOne({
-            email: session.user.email,
+            _id: new ObjectId(userId),
             role: "manager",
         });
         if (!manager) {

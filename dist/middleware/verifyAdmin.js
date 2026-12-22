@@ -1,28 +1,19 @@
+import { ObjectId } from "mongodb";
 import { db } from "../config/db.js";
 export const verifyAdmin = async (req, res, next) => {
     try {
-        const response = await fetch(`${process.env.FRONTEND_URL}/api/auth/get-session`, {
-            headers: {
-                cookie: req.headers.cookie || "",
-            },
-        });
-        if (!response.ok) {
-            return res.status(401).json({
-                success: false,
-                message: "Please login first.",
-            });
-        }
-        const session = await response.json();
-        if (!session?.user?.email) {
+        const userId = req.user?.sub;
+        if (!userId || !ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
             });
         }
         const admin = await db.collection("user").findOne({
-            email: session.user.email,
+            _id: new ObjectId(userId),
+            role: "admin",
         });
-        if (!admin || admin.role !== "admin") {
+        if (!admin) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied. Admins only.",
@@ -35,12 +26,6 @@ export const verifyAdmin = async (req, res, next) => {
                 message: "Your account is inactive.",
             });
         }
-        req.user = {
-            id: admin._id.toString(),
-            name: admin.name,
-            email: admin.email,
-            role: admin.role,
-        };
         next();
     }
     catch (error) {

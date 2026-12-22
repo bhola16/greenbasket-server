@@ -1,10 +1,13 @@
 import { Router } from "express";
 import { verifyAdmin } from "../../middleware/verifyAdmin.js";
+import { verifyJWT } from "../../middleware/verifyToken.js";
 import { changeManagerStatus, getManagers, getOverview, handleActivationRequest, } from "./admin.controller.js";
 const router = Router();
-router.get("/overview", verifyAdmin, getOverview);
-router.get("/managers", verifyAdmin, getManagers);
-router.patch("/managers/:id/status", verifyAdmin, changeManagerStatus);
-router.patch("/managers/:id/activation-request", verifyAdmin, handleActivationRequest);
+// Protect all admin routes
+router.use(verifyJWT, verifyAdmin);
+router.get("/overview", getOverview);
+router.get("/managers", getManagers);
+router.patch("/managers/:id/status", changeManagerStatus);
+router.patch("/managers/:id/activation-request", handleActivationRequest);
 export default router;
 //# sourceMappingURL=admin.routes.js.map

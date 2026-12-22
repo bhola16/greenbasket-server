@@ -1,9 +1,9 @@
 import { ObjectId } from "mongodb";
 import { cancelCustomerOrder, getCustomerOrders } from "./order.service.js";
-// Get customer orders with product status counts
+// Get customer orders
 export const getCustomerOrdersController = async (req, res) => {
     try {
-        const userId = req.user?.id;
+        const userId = req.user?.sub;
         if (!userId) {
             return res.status(401).json({
                 success: false,
@@ -27,7 +27,7 @@ export const getCustomerOrdersController = async (req, res) => {
 // Cancel customer order
 export const cancelCustomerOrderController = async (req, res) => {
     try {
-        const userId = req.user?.id;
+        const userId = req.user?.sub;
         const { orderId } = req.params;
         if (!userId) {
             return res.status(401).json({

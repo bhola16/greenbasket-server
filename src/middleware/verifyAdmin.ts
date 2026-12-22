@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { ObjectId } from "mongodb";
 import { db } from "../config/db.js";
 
 export const verifyAdmin = async (
@@ -7,7 +8,9 @@ export const verifyAdmin = async (
   next: NextFunction,
 ) => {
   try {
-    if (!req.user?.email) {
+    const userId = req.user?.sub;
+
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
@@ -15,7 +18,7 @@ export const verifyAdmin = async (
     }
 
     const admin = await db.collection("user").findOne({
-      email: req.user.email,
+      _id: new ObjectId(userId),
       role: "admin",
     });
 

@@ -1,10 +1,10 @@
-import type { Response } from "express";
-import type { CustomerRequest } from "../../middleware/verifyCustomer.js";
+import type { Request, Response } from "express";
 import * as cartService from "./cart.service.js";
 
-export const getCart = async (req: CustomerRequest, res: Response) => {
+// Get cart
+export const getCart = async (req: Request, res: Response) => {
   try {
-    const cart = await cartService.getCart(req.user!.id);
+    const cart = await cartService.getCart(req.user!.sub!);
 
     res.status(200).json({
       success: true,
@@ -18,13 +18,14 @@ export const getCart = async (req: CustomerRequest, res: Response) => {
   }
 };
 
-export const addToCart = async (req: CustomerRequest, res: Response) => {
+// Add to cart
+export const addToCart = async (req: Request, res: Response) => {
   try {
     const { productId, quantity = 1 } = req.body;
 
     const cart = await cartService.addToCart(
-      req.user!.id,
-      req.user!.name,
+      req.user!.sub!,
+      req.user!.name!,
       productId,
       quantity,
     );
@@ -42,10 +43,11 @@ export const addToCart = async (req: CustomerRequest, res: Response) => {
   }
 };
 
-export const removeFromCart = async (req: CustomerRequest, res: Response) => {
+// Remove from cart
+export const removeFromCart = async (req: Request, res: Response) => {
   try {
     const cart = await cartService.removeFromCart(
-      req.user!.id,
+      req.user!.sub!,
       req.params.productId as string,
     );
 
@@ -62,9 +64,10 @@ export const removeFromCart = async (req: CustomerRequest, res: Response) => {
   }
 };
 
-export const clearCart = async (req: CustomerRequest, res: Response) => {
+// Clear cart
+export const clearCart = async (req: Request, res: Response) => {
   try {
-    const cart = await cartService.clearCart(req.user!.id);
+    const cart = await cartService.clearCart(req.user!.sub!);
 
     res.status(200).json({
       success: true,
@@ -79,12 +82,13 @@ export const clearCart = async (req: CustomerRequest, res: Response) => {
   }
 };
 
-export const updateCartItem = async (req: CustomerRequest, res: Response) => {
+// Update cart item
+export const updateCartItem = async (req: Request, res: Response) => {
   try {
     const { quantity } = req.body;
 
     const cart = await cartService.updateCartItem(
-      req.user!.id,
+      req.user!.sub!,
       req.params.productId as string,
       quantity,
     );

@@ -21,7 +21,6 @@ export const verifyManager = async (
       _id: new ObjectId(userId),
       role: "manager",
     });
-console.log("Manager middleware user:", req.user);
 
     if (!manager) {
       return res.status(403).json({

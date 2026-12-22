@@ -29,8 +29,6 @@ export const verifyJWT = async (
 ) => {
   try {
     const authorization = req.headers.authorization;
-    // console.log("Token: ", authorization);
-
     if (!authorization?.startsWith("Bearer ")) {
       return res.status(401).json({
         success: false,
@@ -57,6 +55,8 @@ export const verifyJWT = async (
       ...payload,
       sub: payload.sub,
     };
+
+    
 
     next();
   } catch (error) {

@@ -11,9 +11,6 @@ export const getCustomerOrdersController = async (
   try {
     const userId = req.user?.sub;
     
-
-    console.log("Customer controller user ID:", userId);
-
     if (!userId) {
       return res.status(401).json({
         success: false,

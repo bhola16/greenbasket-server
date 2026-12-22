@@ -1,26 +1,16 @@
+import { ObjectId } from "mongodb";
 import { db } from "../config/db.js";
 export const verifyManager = async (req, res, next) => {
     try {
-        const response = await fetch(`${process.env.FRONTEND_URL}/api/auth/get-session`, {
-            headers: {
-                cookie: req.headers.cookie || "",
-            },
-        });
-        if (!response.ok) {
-            return res.status(401).json({
-                success: false,
-                message: "Please login first.",
-            });
-        }
-        const session = await response.json();
-        if (!session?.user?.email) {
+        const userId = req.user?.sub;
+        if (!userId || !ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
             });
         }
         const manager = await db.collection("user").findOne({
-            email: session.user.email,
+            _id: new ObjectId(userId),
             role: "manager",
         });
         if (!manager) {
@@ -36,12 +26,6 @@ export const verifyManager = async (req, res, next) => {
                 message: "Your account is inactive. Please request reactivation.",
             });
         }
-        req.user = {
-            id: manager._id.toString(),
-            name: manager.name,
-            email: manager.email,
-            role: manager.role,
-        };
         next();
     }
     catch (error) {

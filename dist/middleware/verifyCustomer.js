@@ -1,31 +1,35 @@
+import { ObjectId } from "mongodb";
+import { db } from "../config/db.js";
 export const verifyCustomer = async (req, res, next) => {
     try {
-        const response = await fetch(`${process.env.FRONTEND_URL}/api/auth/get-session`, {
-            headers: {
-                cookie: req.headers.cookie || "",
-            },
-        });
-        const session = await response.json();
-        if (!response.ok || !session?.user) {
+        const userId = req.user?.sub;
+        if (!userId || !ObjectId.isValid(userId)) {
             return res.status(401).json({
                 success: false,
                 message: "Please login first.",
             });
         }
-        if (session.user.role !== "customer") {
+        const customer = await db.collection("user").findOne({
+            _id: new ObjectId(userId),
+            role: "customer",
+        });
+        if (!customer) {
             return res.status(403).json({
                 success: false,
                 message: "Access denied. Customers only.",
             });
         }
-        req.user = {
-            id: session.user.id,
-            name: session.user.name,
-            role: session.user.role,
-        };
+        if (customer.status !== "active") {
+            return res.status(403).json({
+                success: false,
+                code: "CUSTOMER_INACTIVE",
+                message: "Your account is inactive.",
+            });
+        }
         next();
     }
-    catch {
+    catch (error) {
+        console.error("Verify customer error:", error);
         return res.status(500).json({
             success: false,
             message: "Authentication failed.",

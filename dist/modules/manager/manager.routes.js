@@ -1,11 +1,15 @@
 import { Router } from "express";
 import { getOverview, requestAccountActivation } from "./manager.controller.js";
 import { verifyManager } from "../../middleware/verifyManager.js";
+import { verifyJWT } from "../../middleware/verifyToken.js";
 const router = Router();
-// Inactive managers can request activation
+// Verify JWT for all manager routes
+router.use(verifyJWT);
+// Allow inactive managers to request activation
 router.post("/request-activation", requestAccountActivation);
-// Block inactive managers from normal operations
+// Verify active manager
 router.use(verifyManager);
+// Protected manager routes
 router.get("/overview", getOverview);
 export default router;
 //# sourceMappingURL=manager.routes.js.map

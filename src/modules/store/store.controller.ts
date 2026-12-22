@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
-
+import { ObjectId } from "mongodb";
+import { db } from "../../config/db.js";
 import {
   applyForStoreService,
   getMyStoreService,
@@ -9,21 +10,35 @@ import {
 } from "./store.service.js";
 
 import type { StoreStatus } from "./store.model.js";
-import type { ManagerRequest } from "../../middleware/verifyManager.js";
 
 const validStatuses: StoreStatus[] = ["pending", "approved", "rejected"];
 
 // Manager applies for a store
-export const applyForStore = async (req: ManagerRequest, res: Response) => {
+export const applyForStore = async (req: Request, res: Response) => {
   try {
-    const managerEmail = req.user?.email;
+    const userId = req.user?.sub;
 
-    if (!managerEmail) {
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
     }
+
+    const manager = await db.collection("user").findOne({
+      _id: new ObjectId(userId),
+      role: "manager",
+      status: "active",
+    });
+
+    if (!manager) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied.",
+      });
+    }
+
+    const managerEmail = manager.email;
 
     const { storeName, description, address, phone } = req.body;
 
@@ -87,16 +102,31 @@ export const applyForStore = async (req: ManagerRequest, res: Response) => {
 };
 
 // Manager gets their own store
-export const getMyStore = async (req: ManagerRequest, res: Response) => {
+export const getMyStore = async (req: Request, res: Response) => {
   try {
-    const managerEmail = req.user?.email;
+    const userId = req.user?.sub;
 
-    if (!managerEmail) {
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
     }
+
+    const manager = await db.collection("user").findOne({
+      _id: new ObjectId(userId),
+      role: "manager",
+      status: "active",
+    });
+
+    if (!manager) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied.",
+      });
+    }
+
+    const managerEmail = manager.email;
 
     const store = await getMyStoreService(managerEmail);
 
@@ -126,18 +156,33 @@ export const getMyStore = async (req: ManagerRequest, res: Response) => {
 
 // Admin gets all store applications
 export const resubmitStoreApplication = async (
-  req: ManagerRequest,
+  req: Request,
   res: Response,
 ) => {
   try {
-    const managerEmail = req.user?.email;
+    const userId = req.user?.sub;
 
-    if (!managerEmail) {
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
     }
+
+    const manager = await db.collection("user").findOne({
+      _id: new ObjectId(userId),
+      role: "manager",
+      status: "active",
+    });
+
+    if (!manager) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied.",
+      });
+    }
+
+    const managerEmail = manager.email;
 
     const { storeName, description, address, phone } = req.body;
 

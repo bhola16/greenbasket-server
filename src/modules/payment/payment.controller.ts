@@ -1,16 +1,12 @@
 import type { Request, Response } from "express";
-import type { CustomerRequest } from "../../middleware/verifyCustomer.js";
 import {
   createCheckoutSession,
   handleStripeWebhook,
 } from "./payment.service.js";
 
-export const createPaymentController = async (
-  req: CustomerRequest,
-  res: Response,
-) => {
+export const createPaymentController = async (req: Request, res: Response) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.sub;
     const { deliveryAddress, buyNow } = req.body;
 
     if (!userId) {
@@ -31,7 +27,11 @@ export const createPaymentController = async (
       });
     }
 
-    const session = await createCheckoutSession(userId, deliveryAddress, buyNow);
+    const session = await createCheckoutSession(
+      userId,
+      deliveryAddress,
+      buyNow,
+    );
 
     return res.status(200).json({
       success: true,
