@@ -1,10 +1,11 @@
-
 import type { Request, Response } from "express";
 import { chatWithAssistant, type ChatMessage } from "./ai.service.js";
+import { getCustomerOrders } from "../order/order.service.js";
 
 export const chatWithAI = async (req: Request, res: Response) => {
   try {
-    const { message, history } = req.body;
+    const { message, history, cartContext } = req.body;
+    const userId = req.user?.sub;
 
     if (
       typeof message !== "string" ||
@@ -35,9 +36,14 @@ export const chatWithAI = async (req: Request, res: Response) => {
       });
     }
 
+    // Fetch authenticated customer's orders
+    const orders = userId ? await getCustomerOrders(userId) : [];
+
     const answer = await chatWithAssistant(
       message.trim(),
       (history ?? []) as ChatMessage[],
+      cartContext,
+      orders,
     );
 
     return res.status(200).json({
