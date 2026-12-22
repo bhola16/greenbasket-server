@@ -56,8 +56,6 @@ export const verifyJWT = async (
       sub: payload.sub,
     };
 
-    
-console.log(payload)
     next();
   } catch (error) {
     console.error("JWT verification error:", error);
