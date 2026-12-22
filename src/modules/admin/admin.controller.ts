@@ -227,6 +227,14 @@ export const changeAdminStatus = async (req: Request, res: Response) => {
       });
     }
 
+    // Prevent changing own account status
+    if (req.user?.id === id) {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot change your own account status.",
+      });
+    }
+
     if (status !== "active" && status !== "inactive") {
       return res.status(400).json({
         success: false,
@@ -259,6 +267,8 @@ export const changeAdminStatus = async (req: Request, res: Response) => {
     });
   }
 };
+
+// ==================== OVERVIEW ====================
 
 // ==================== OVERVIEW ====================
 
