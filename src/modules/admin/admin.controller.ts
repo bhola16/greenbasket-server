@@ -268,7 +268,6 @@ export const changeAdminStatus = async (req: Request, res: Response) => {
   }
 };
 
-// ==================== OVERVIEW ====================
 
 // ==================== OVERVIEW ====================
 
