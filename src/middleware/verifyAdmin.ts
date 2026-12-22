@@ -1,40 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 import { db } from "../config/db.js";
 
-export interface AdminRequest extends Request {
-  user?: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-  };
-}
-
 export const verifyAdmin = async (
-  req: AdminRequest,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const response = await fetch(
-      `${process.env.FRONTEND_URL}/api/auth/get-session`,
-      {
-        headers: {
-          cookie: req.headers.cookie || "",
-        },
-      },
-    );
-
-    if (!response.ok) {
-      return res.status(401).json({
-        success: false,
-        message: "Please login first.",
-      });
-    }
-
-    const session = await response.json();
-
-    if (!session?.user?.email) {
+    if (!req.user?.email) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
@@ -42,10 +15,11 @@ export const verifyAdmin = async (
     }
 
     const admin = await db.collection("user").findOne({
-      email: session.user.email,
+      email: req.user.email,
+      role: "admin",
     });
 
-    if (!admin || admin.role !== "admin") {
+    if (!admin) {
       return res.status(403).json({
         success: false,
         message: "Access denied. Admins only.",
@@ -59,13 +33,6 @@ export const verifyAdmin = async (
         message: "Your account is inactive.",
       });
     }
-
-    req.user = {
-      id: admin._id.toString(),
-      name: admin.name,
-      email: admin.email,
-      role: admin.role,
-    };
 
     next();
   } catch (error) {

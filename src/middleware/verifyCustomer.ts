@@ -1,52 +1,51 @@
 import type { Request, Response, NextFunction } from "express";
-
-export interface CustomerRequest extends Request {
-  user?: {
-    id: string;
-    name: string;
-    role: string;
-  };
-}
+import { ObjectId } from "mongodb";
+import { db } from "../config/db.js";
 
 export const verifyCustomer = async (
-  req: CustomerRequest,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const response = await fetch(
-      `${process.env.FRONTEND_URL}/api/auth/get-session`,
-      {
-        headers: {
-          cookie: req.headers.cookie || "",
-        },
-      },
-    );
+    const userId = req.user?.sub;
 
-    const session = await response.json();
+    console.log("Customer user ID:", userId);
+    console.log("Valid ObjectId:", userId && ObjectId.isValid(userId));
 
-    if (!response.ok || !session?.user) {
+
+    
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
       });
     }
 
-    if (session.user.role !== "customer") {
+    const customer = await db.collection("user").findOne({
+      _id: new ObjectId(userId),
+      role: "customer",
+    });
+
+    if (!customer) {
       return res.status(403).json({
         success: false,
         message: "Access denied. Customers only.",
       });
     }
 
-    req.user = {
-      id: session.user.id,
-      name: session.user.name,
-      role: session.user.role,
-    };
+    if (customer.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        code: "CUSTOMER_INACTIVE",
+        message: "Your account is inactive.",
+      });
+    }
 
     next();
-  } catch {
+  } catch (error) {
+    console.error("Verify customer error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Authentication failed.",

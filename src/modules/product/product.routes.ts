@@ -3,31 +3,34 @@ import { Router } from "express";
 import {
   createProduct,
   deleteProduct,
+  getAllProducts,
+  getProductById,
+  getProductCategories,
   getProductsByStore,
   updateProduct,
-  getAllProducts,
-  getProductCategories,
-  getProductById,
 } from "./product.controller.js";
 
 import { verifyManager } from "../../middleware/verifyManager.js";
+import { verifyProductAccess } from "../../middleware/verifyProductAccess.js";
+import { verifyJWT } from "../../middleware/verifyToken.js";
 
 const router = Router();
 
 // Public routes
 router.get("/", getAllProducts);
-
 router.get("/categories", getProductCategories);
-
 router.get("/store/:storeId", getProductsByStore);
 
-router.get("/:productId", getProductById);
+// Authenticated users
+router.get("/:productId", verifyJWT, verifyProductAccess, getProductById);
 
 // Protected manager routes
-router.post("/", verifyManager, createProduct);
-
-router.patch("/:productId", verifyManager, updateProduct);
-
-router.delete("/:productId", verifyManager, deleteProduct);
+router.post("/", verifyJWT, verifyManager, createProduct);
+router.patch("/:productId", verifyJWT, verifyManager, updateProduct);
+router.delete("/:productId", verifyJWT, verifyManager, deleteProduct);
 
 export default router;
+
+
+
+

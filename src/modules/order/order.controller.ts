@@ -1,17 +1,17 @@
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
-
-import type { CustomerRequest } from "../../middleware/verifyCustomer.js";
 
 import { cancelCustomerOrder, getCustomerOrders } from "./order.service.js";
 
-// Get customer orders with product status counts
+// Get customer orders
 export const getCustomerOrdersController = async (
-  req: CustomerRequest,
+  req: Request,
   res: Response,
 ) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.sub;
+
+    console.log("Customer controller user ID:", userId);
 
     if (!userId) {
       return res.status(401).json({
@@ -19,6 +19,7 @@ export const getCustomerOrdersController = async (
         message: "Please login first.",
       });
     }
+
 
     const orders = await getCustomerOrders(userId);
 
@@ -38,11 +39,11 @@ export const getCustomerOrdersController = async (
 
 // Cancel customer order
 export const cancelCustomerOrderController = async (
-  req: CustomerRequest,
+  req: Request,
   res: Response,
 ) => {
   try {
-    const userId = req.user?.id;
+    const userId = req.user?.sub;
     const { orderId } = req.params;
 
     if (!userId) {

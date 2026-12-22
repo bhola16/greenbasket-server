@@ -1,5 +1,4 @@
-import type { Response } from "express";
-import type { ManagerRequest } from "../../middleware/verifyManager.js";
+import type { Request, Response } from "express";
 
 import type { ProductStatus } from "./order.model.js";
 
@@ -7,7 +6,7 @@ import { getManagerOrders, updateManagerOrderStatus } from "./order.service.js";
 
 // Get manager orders
 export const getManagerOrdersController = async (
-  req: ManagerRequest,
+  req: Request,
   res: Response,
 ) => {
   try {
@@ -37,7 +36,7 @@ export const getManagerOrdersController = async (
 
 // Update individual product status
 export const updateManagerOrderStatusController = async (
-  req: ManagerRequest,
+  req: Request,
   res: Response,
 ) => {
   try {

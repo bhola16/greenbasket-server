@@ -1,40 +1,16 @@
 import type { Request, Response, NextFunction } from "express";
+import { ObjectId } from "mongodb";
 import { db } from "../config/db.js";
 
-export interface ManagerRequest extends Request {
-  user?: {
-    id: string;
-    name: string;
-    email: string;
-    role: string;
-  };
-}
-
 export const verifyManager = async (
-  req: ManagerRequest,
+  req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const response = await fetch(
-      `${process.env.FRONTEND_URL}/api/auth/get-session`,
-      {
-        headers: {
-          cookie: req.headers.cookie || "",
-        },
-      },
-    );
+    const userId = req.user?.sub;
 
-    if (!response.ok) {
-      return res.status(401).json({
-        success: false,
-        message: "Please login first.",
-      });
-    }
-
-    const session = await response.json();
-
-    if (!session?.user?.email) {
+    if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,
         message: "Please login first.",
@@ -42,9 +18,10 @@ export const verifyManager = async (
     }
 
     const manager = await db.collection("user").findOne({
-      email: session.user.email,
+      _id: new ObjectId(userId),
       role: "manager",
     });
+console.log("Manager middleware user:", req.user);
 
     if (!manager) {
       return res.status(403).json({
@@ -60,13 +37,6 @@ export const verifyManager = async (
         message: "Your account is inactive. Please request reactivation.",
       });
     }
-
-    req.user = {
-      id: manager._id.toString(),
-      name: manager.name,
-      email: manager.email,
-      role: manager.role,
-    };
 
     next();
   } catch (error) {

@@ -7,6 +7,7 @@ import {
   updateManagerOrderStatusController,
 } from "./managerOrder.controller.js";
 
+import { verifyJWT } from "../../middleware/verifyToken.js";
 import {
   cancelCustomerOrderController,
   getCustomerOrdersController,
@@ -15,17 +16,24 @@ import {
 const router = Router();
 
 // Get customer orders
-router.get("/", verifyCustomer, getCustomerOrdersController);
+router.get("/", verifyJWT, verifyCustomer, getCustomerOrdersController);
+
 
 // Cancel customer order
-router.patch("/:orderId/cancel", verifyCustomer, cancelCustomerOrderController);
+router.patch(
+  "/:orderId/cancel",
+  verifyJWT,
+  verifyCustomer,
+  cancelCustomerOrderController,
+);
 
 // Get manager orders
-router.get("/manager", verifyManager, getManagerOrdersController);
+router.get("/manager", verifyJWT, verifyManager, getManagerOrdersController);
 
 // Update individual product status
 router.patch(
   "/manager/:orderId/status",
+  verifyJWT,
   verifyManager,
   updateManagerOrderStatusController,
 );

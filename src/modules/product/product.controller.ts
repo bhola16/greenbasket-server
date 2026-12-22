@@ -1,5 +1,4 @@
 import type { Request, Response } from "express";
-import type { ManagerRequest } from "../../middleware/verifyManager.js";
 
 import * as productService from "./product.service.js";
 
@@ -30,7 +29,7 @@ const isValidProductData = (data: any): boolean => {
 };
 
 // POST /api/products
-export const createProduct = async (req: ManagerRequest, res: Response) => {
+export const createProduct = async (req: Request, res: Response) => {
   try {
     const managerEmail = req.user?.email;
 
@@ -139,7 +138,7 @@ export const getProductById = async (req: Request, res: Response) => {
 };
 
 // PATCH /api/products/:productId
-export const updateProduct = async (req: ManagerRequest, res: Response) => {
+export const updateProduct = async (req: Request, res: Response) => {
   try {
     const managerEmail = req.user?.email;
     const productId = req.params.productId;
@@ -203,7 +202,7 @@ export const updateProduct = async (req: ManagerRequest, res: Response) => {
 };
 
 // DELETE /api/products/:productId
-export const deleteProduct = async (req: ManagerRequest, res: Response) => {
+export const deleteProduct = async (req: Request, res: Response) => {
   try {
     const managerEmail = req.user?.email;
     const productId = req.params.productId;
@@ -300,3 +299,4 @@ export const getProductCategories = async (req: Request, res: Response) => {
     });
   }
 };
+
