@@ -1,11 +1,20 @@
 import { Router } from "express";
-import { verifyJWT } from "../../middleware/verifyToken.js";
 import { verifyCustomer } from "../../middleware/verifyCustomer.js";
-import { createPaymentController } from "./payment.controller.js";
+import { verifyJWT } from "../../middleware/verifyToken.js";
+import {
+  createPaymentController,
+  verifyPaymentController,
+} from "./payment.controller.js";
 
 const router = Router();
 
 router.post("/checkout", verifyJWT, verifyCustomer, createPaymentController);
 
-export default router;
+router.get(
+  "/verify/:sessionId",
+  verifyJWT,
+  verifyCustomer,
+  verifyPaymentController,
+);
 
+export default router;

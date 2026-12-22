@@ -1,4 +1,4 @@
-import { createCheckoutSession, handleStripeWebhook, } from "./payment.service.js";
+import { createCheckoutSession, handleStripeWebhook, verifyCheckoutSession, } from "./payment.service.js";
 export const createPaymentController = async (req, res) => {
     try {
         const userId = req.user?.sub;
@@ -47,6 +47,29 @@ export const stripeWebhookController = async (req, res) => {
     catch (error) {
         console.error("Stripe webhook error:", error);
         return res.status(400).send("Webhook failed");
+    }
+};
+export const verifyPaymentController = async (req, res) => {
+    try {
+        const userId = req.user?.sub;
+        const sessionId = req.params.sessionId;
+        if (!userId) {
+            return res.status(401).json({
+                message: "Unauthorized",
+            });
+        }
+        if (typeof sessionId !== "string" || !sessionId) {
+            return res.status(400).json({
+                message: "Invalid session ID.",
+            });
+        }
+        const result = await verifyCheckoutSession(sessionId, userId);
+        return res.status(200).json(result);
+    }
+    catch (error) {
+        return res.status(400).json({
+            message: error instanceof Error ? error.message : "Payment verification failed.",
+        });
     }
 };
 //# sourceMappingURL=payment.controller.js.map

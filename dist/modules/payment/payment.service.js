@@ -1,4 +1,5 @@
 import { stripe } from "../../config/stripe.js";
+import { orderCollection } from "../order/order.model.js";
 import { confirmOrder, createOrder, failOrder, saveStripeSession, } from "../order/order.service.js";
 export const createCheckoutSession = async (userId, deliveryAddress, buyNow) => {
     const order = await createOrder(userId, deliveryAddress, buyNow);
@@ -52,5 +53,24 @@ export const handleStripeWebhook = async (body, signature) => {
         default:
             break;
     }
+};
+export const verifyCheckoutSession = async (sessionId, userId) => {
+    const order = await orderCollection().findOne({
+        stripeSessionId: sessionId,
+        userId,
+    });
+    if (!order) {
+        throw new Error("Order not found or access denied.");
+    }
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.metadata?.userId !== userId) {
+        throw new Error("Unauthorized payment session.");
+    }
+    return {
+        orderId: order._id?.toString(),
+        paymentStatus: session.payment_status,
+        orderPaymentStatus: order.paymentStatus,
+        verified: session.payment_status === "paid" && order.paymentStatus === "PAID",
+    };
 };
 //# sourceMappingURL=payment.service.js.map
