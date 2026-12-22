@@ -1,15 +1,17 @@
 import { Router } from "express";
-import * as cartController from "./cart.controller.js";
 import { verifyCustomer } from "../../middleware/verifyCustomer.js";
+import { addToCart, clearCart, getCart, removeFromCart, updateCartItem } from "./cart.controller.js";
+import { verifyJWT } from "../../middleware/verifyToken.js";
 
 const router = Router();
 
-router.use(verifyCustomer);
+router.use( verifyJWT,verifyCustomer);
 
-router.get("/", cartController.getCart);
-router.post("/", cartController.addToCart);
-router.patch("/:productId", cartController.updateCartItem);
-router.delete("/:productId", cartController.removeFromCart);
-router.delete("/", cartController.clearCart);
+
+router.get("/", getCart);
+router.post("/", addToCart);
+router.patch("/:productId", updateCartItem);
+router.delete("/:productId", removeFromCart);
+router.delete("/", clearCart);
 
 export default router;

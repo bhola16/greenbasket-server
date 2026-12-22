@@ -10,11 +10,6 @@ export const verifyCustomer = async (
   try {
     const userId = req.user?.sub;
 
-    console.log("Customer user ID:", userId);
-    console.log("Valid ObjectId:", userId && ObjectId.isValid(userId));
-
-
-    
     if (!userId || !ObjectId.isValid(userId)) {
       return res.status(401).json({
         success: false,

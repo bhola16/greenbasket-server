@@ -29,7 +29,7 @@ export const verifyJWT = async (
 ) => {
   try {
     const authorization = req.headers.authorization;
-    console.log("Token: ", authorization);
+    // console.log("Token: ", authorization);
 
     if (!authorization?.startsWith("Bearer ")) {
       return res.status(401).json({
@@ -37,7 +37,7 @@ export const verifyJWT = async (
         message: "Unauthorized access.",
       });
     }
-
+    
     const token = authorization.split(" ")[1];
 
     const { payload } = await jwtVerify(token, JWKS, {
@@ -53,7 +53,6 @@ export const verifyJWT = async (
       });
     }
 
-    //  console.log( "JWT payload: ", payload);
     req.user = {
       ...payload,
       sub: payload.sub,
