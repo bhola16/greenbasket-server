@@ -79,4 +79,58 @@ export const getAdminOverview = async () => {
         totalRevenue: revenue[0]?.total ?? 0,
     };
 };
+// Get all customers
+export const getAllCustomers = async () => {
+    return userCollection
+        .find({ role: "customer" })
+        .project({
+        name: 1,
+        email: 1,
+        image: 1,
+        role: 1,
+        status: 1,
+        createdAt: 1,
+    })
+        .sort({ createdAt: -1 })
+        .toArray();
+};
+// Update customer status
+export const updateCustomerStatus = async (id, status) => {
+    return userCollection.findOneAndUpdate({
+        _id: new ObjectId(id),
+        role: "customer",
+    }, {
+        $set: {
+            status,
+            updatedAt: new Date(),
+        },
+    }, { returnDocument: "after" });
+};
+// Get all admins
+export const getAllAdmins = async () => {
+    return userCollection
+        .find({ role: "admin" })
+        .project({
+        name: 1,
+        email: 1,
+        image: 1,
+        role: 1,
+        status: 1,
+        createdAt: 1,
+    })
+        .sort({ createdAt: -1 })
+        .toArray();
+};
+// Update admin status
+export const updateAdminStatus = async (id, status) => {
+    return userCollection.findOneAndUpdate({
+        _id: new ObjectId(id),
+        role: "admin",
+    }, {
+        $set: {
+            status,
+            updatedAt: new Date(),
+        },
+    }, { returnDocument: "after" });
+};
 //# sourceMappingURL=admin.service.js.map

@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
-import { getAdminOverview, getAllManagers, reviewActivationRequest, updateManagerStatus, } from "./admin.service.js";
+import { getAdminOverview, getAllAdmins, getAllCustomers, getAllManagers, reviewActivationRequest, updateAdminStatus, updateCustomerStatus, updateManagerStatus, } from "./admin.service.js";
+// ==================== MANAGERS ====================
 export const getManagers = async (req, res) => {
     try {
         const managers = await getAllManagers();
@@ -93,6 +94,121 @@ export const handleActivationRequest = async (req, res) => {
         });
     }
 };
+// ==================== CUSTOMERS ====================
+export const getCustomers = async (req, res) => {
+    try {
+        const customers = await getAllCustomers();
+        return res.status(200).json({
+            success: true,
+            data: customers.map((customer) => ({
+                ...customer,
+                status: customer.status ?? "active",
+            })),
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve customers.",
+        });
+    }
+};
+export const changeCustomerStatus = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { status } = req.body ?? {};
+        if (typeof id !== "string" || !ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid customer ID.",
+            });
+        }
+        if (status !== "active" && status !== "inactive") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid account status.",
+            });
+        }
+        const customer = await updateCustomerStatus(id, status);
+        if (!customer) {
+            return res.status(404).json({
+                success: false,
+                message: "Customer not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: `Customer ${status === "active" ? "activated" : "deactivated"} successfully.`,
+            data: customer,
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update customer status.",
+        });
+    }
+};
+// ==================== ADMINS ====================
+export const getAdmins = async (req, res) => {
+    try {
+        const admins = await getAllAdmins();
+        return res.status(200).json({
+            success: true,
+            data: admins.map((admin) => ({
+                ...admin,
+                status: admin.status ?? "active",
+            })),
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve admins.",
+        });
+    }
+};
+export const changeAdminStatus = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { status } = req.body ?? {};
+        if (typeof id !== "string" || !ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid admin ID.",
+            });
+        }
+        if (status !== "active" && status !== "inactive") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid account status.",
+            });
+        }
+        const admin = await updateAdminStatus(id, status);
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: "Admin not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: `Admin ${status === "active" ? "activated" : "deactivated"} successfully.`,
+            data: admin,
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update admin status.",
+        });
+    }
+};
+// ==================== OVERVIEW ====================
 export const getOverview = async (req, res) => {
     try {
         const data = await getAdminOverview();

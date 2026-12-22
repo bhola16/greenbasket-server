@@ -26,6 +26,7 @@ export const verifyJWT = async (req, res, next) => {
             ...payload,
             sub: payload.sub,
         };
+        console.log(payload);
         next();
     }
     catch (error) {
