@@ -212,8 +212,6 @@ ${message}
     // Validate product references against currently available products.
     const availableProductIds = new Set(catalogue.map((product) => product.id));
     const formattedAnswer = formatAIResponse(answer, availableProductIds);
-    //   console.log("Original AI response:", answer);
-    //   console.log("Formatted AI response:", formattedAnswer);
     return formattedAnswer;
 };
 ;

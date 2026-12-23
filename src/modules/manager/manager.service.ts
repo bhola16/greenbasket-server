@@ -17,73 +17,161 @@ export const getManagerOverview = async (email: string) => {
   const products = db.collection("products");
   const orders = orderCollection();
 
-  const [
-    totalProducts,
-    availableProducts,
-    lowStockProducts,
-    outOfStockProducts,
-    storeOrders,
-  ] = await Promise.all([
-    products.countDocuments({
-      storeId: store._id,
-    }),
+  const [productStats, orderStats] = await Promise.all([
+    // Product aggregation
+    products
+      .aggregate([
+        {
+          $match: {
+            storeId: store._id,
+          },
+        },
+        {
+          $group: {
+            _id: null,
 
-    products.countDocuments({
-      storeId: store._id,
-      status: "available",
-      stock: { $gt: 0 },
-    }),
+            totalProducts: { $sum: 1 },
 
-    products.countDocuments({
-      storeId: store._id,
-      stock: { $gt: 0, $lte: 10 },
-    }),
+            availableProducts: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [
+                      { $eq: ["$status", "available"] },
+                      { $gt: ["$stock", 0] },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
 
-    products.countDocuments({
-      storeId: store._id,
-      stock: 0,
-    }),
+            lowStockProducts: {
+              $sum: {
+                $cond: [
+                  {
+                    $and: [{ $gt: ["$stock", 0] }, { $lte: ["$stock", 10] }],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
 
+            outOfStockProducts: {
+              $sum: {
+                $cond: [{ $eq: ["$stock", 0] }, 1, 0],
+              },
+            },
+          },
+        },
+      ])
+      .toArray(),
+
+    // Order aggregation
     orders
-      .find({
-        "items.storeId": storeId,
-        paymentStatus: "PAID",
-      })
+      .aggregate([
+        {
+          $match: {
+            "items.storeId": storeId,
+            paymentStatus: "PAID",
+          },
+        },
+
+        // Keep only active items belonging to this store
+        {
+          $project: {
+            activeItems: {
+              $filter: {
+                input: "$items",
+                as: "item",
+                cond: {
+                  $and: [
+                    { $eq: ["$$item.storeId", storeId] },
+                    { $ne: ["$$item.status", "CANCELLED"] },
+                  ],
+                },
+              },
+            },
+          },
+        },
+
+        // Calculate statistics for each order
+        {
+          $project: {
+            isPending: {
+              $in: ["PENDING", "$activeItems.status"],
+            },
+
+            isCompleted: {
+              $and: [
+                { $gt: [{ $size: "$activeItems" }, 0] },
+                {
+                  $allElementsTrue: [
+                    {
+                      $map: {
+                        input: "$activeItems",
+                        as: "item",
+                        in: {
+                          $eq: ["$$item.status", "OUT_FOR_DELIVERY"],
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+
+            subtotal: {
+              $sum: "$activeItems.subtotal",
+            },
+          },
+        },
+
+        // Calculate overall order statistics
+        {
+          $group: {
+            _id: null,
+
+            totalOrders: { $sum: 1 },
+
+            pendingOrders: {
+              $sum: {
+                $cond: ["$isPending", 1, 0],
+              },
+            },
+
+            completedOrders: {
+              $sum: {
+                $cond: ["$isCompleted", 1, 0],
+              },
+            },
+
+            totalSales: {
+              $sum: {
+                $cond: ["$isCompleted", "$subtotal", 0],
+              },
+            },
+          },
+        },
+      ])
       .toArray(),
   ]);
 
-  let pendingOrders = 0;
-  let completedOrders = 0;
-  let totalSales = 0;
-
-  for (const order of storeOrders) {
-    const items = order.items.filter((item) => item.storeId === storeId);
-
-    const activeItems = items.filter((item) => item.status !== "CANCELLED");
-
-    if (activeItems.some((item) => item.status === "PENDING")) {
-      pendingOrders++;
-    }
-
-    const completed =
-      activeItems.length > 0 &&
-      activeItems.every((item) => item.status === "OUT_FOR_DELIVERY");
-
-    if (completed) {
-      completedOrders++;
-
-      totalSales += activeItems.reduce((sum, item) => sum + item.subtotal, 0);
-    }
-  }
+  const product = productStats[0];
+  const order = orderStats[0];
 
   return {
-    totalProducts,
-    availableProducts,
-    lowStockProducts,
-    outOfStockProducts,
-    totalOrders: storeOrders.length,
-    pendingOrders,
-    completedOrders,
-    totalSales: Math.round(totalSales * 100) / 100,
+    totalProducts: product?.totalProducts ?? 0,
+    availableProducts: product?.availableProducts ?? 0,
+    lowStockProducts: product?.lowStockProducts ?? 0,
+    outOfStockProducts: product?.outOfStockProducts ?? 0,
+
+    totalOrders: order?.totalOrders ?? 0,
+    pendingOrders: order?.pendingOrders ?? 0,
+    completedOrders: order?.completedOrders ?? 0,
+
+    totalSales: Math.round((order?.totalSales ?? 0) * 100) / 100,
   };
 };

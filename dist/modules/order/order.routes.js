@@ -3,10 +3,11 @@ import { verifyCustomer } from "../../middleware/verifyCustomer.js";
 import { verifyManager } from "../../middleware/verifyManager.js";
 import { getManagerOrdersController, updateManagerOrderStatusController, } from "./managerOrder.controller.js";
 import { verifyJWT } from "../../middleware/verifyToken.js";
-import { cancelCustomerOrderController, getCustomerOrdersController, } from "./order.controller.js";
+import { cancelCustomerOrderController, getCustomerOrdersController, getCustomerOverviewController, } from "./order.controller.js";
 const router = Router();
 // Get customer orders
 router.get("/", verifyJWT, verifyCustomer, getCustomerOrdersController);
+router.get("/overview", verifyJWT, verifyCustomer, getCustomerOverviewController);
 // Cancel customer order
 router.patch("/:orderId/cancel", verifyJWT, verifyCustomer, cancelCustomerOrderController);
 // Get manager orders

@@ -1,7 +1,10 @@
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
-
-import { cancelCustomerOrder, getCustomerOrders } from "./order.service.js";
+import {
+  cancelCustomerOrder,
+  getCustomerOrders,
+  getCustomerOverview,
+} from "./order.service.js";
 
 // Get customer orders
 export const getCustomerOrdersController = async (
@@ -71,6 +74,38 @@ export const cancelCustomerOrderController = async (
       success: false,
       message:
         error instanceof Error ? error.message : "Failed to cancel order.",
+    });
+  }
+};
+
+
+// Get customer dashboard overview
+export const getCustomerOverviewController = async (
+  req: Request,
+  res: Response,
+) => {
+  try {
+    const userId = req.user?.sub;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please login first.",
+      });
+    }
+
+    const data = await getCustomerOverview(userId);
+
+    return res.status(200).json({
+      success: true,
+      data,
+    });
+  } catch (error) {
+    console.error("Customer overview error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load customer overview.",
     });
   }
 };

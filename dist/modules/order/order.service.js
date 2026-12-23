@@ -201,6 +201,141 @@ export const getCustomerOrders = async (userId) => {
         statusCounts: getStatusCounts(order.items),
     }));
 };
+// Get customer dashboard overview
+export async function getCustomerOverview(userId) {
+    const result = await orderCollection()
+        .aggregate([
+        {
+            $match: { userId },
+        },
+        {
+            $facet: {
+                stats: [
+                    {
+                        $group: {
+                            _id: null,
+                            totalOrders: { $sum: 1 },
+                            pendingOrders: {
+                                $sum: {
+                                    $cond: [{ $eq: ["$orderStatus", "PENDING"] }, 1, 0],
+                                },
+                            },
+                            activeOrders: {
+                                $sum: {
+                                    $cond: [
+                                        {
+                                            $in: [
+                                                "$orderStatus",
+                                                [
+                                                    "CONFIRMED",
+                                                    "PROCESSING",
+                                                    "READY_FOR_DELIVERY",
+                                                    "OUT_FOR_DELIVERY",
+                                                ],
+                                            ],
+                                        },
+                                        1,
+                                        0,
+                                    ],
+                                },
+                            },
+                            cancelledOrders: {
+                                $sum: {
+                                    $cond: [{ $eq: ["$orderStatus", "CANCELLED"] }, 1, 0],
+                                },
+                            },
+                            totalSpent: {
+                                $sum: {
+                                    $cond: [
+                                        {
+                                            $and: [
+                                                { $eq: ["$paymentStatus", "PAID"] },
+                                                { $ne: ["$orderStatus", "CANCELLED"] },
+                                            ],
+                                        },
+                                        "$totalPrice",
+                                        0,
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                    { $project: { _id: 0 } },
+                ],
+                orderStatus: [
+                    {
+                        $group: {
+                            _id: "$orderStatus",
+                            value: { $sum: 1 },
+                        },
+                    },
+                    {
+                        $project: {
+                            _id: 0,
+                            name: "$_id",
+                            value: 1,
+                        },
+                    },
+                ],
+                monthlySpending: [
+                    {
+                        $match: {
+                            paymentStatus: "PAID",
+                            orderStatus: { $ne: "CANCELLED" },
+                        },
+                    },
+                    {
+                        $group: {
+                            _id: {
+                                $dateToString: {
+                                    format: "%Y-%m",
+                                    date: "$createdAt",
+                                    timezone: "Asia/Dhaka",
+                                },
+                            },
+                            total: { $sum: "$totalPrice" },
+                            orders: { $sum: 1 },
+                        },
+                    },
+                    { $sort: { _id: 1 } },
+                    {
+                        $project: {
+                            _id: 0,
+                            month: "$_id",
+                            total: 1,
+                            orders: 1,
+                        },
+                    },
+                ],
+                recentOrders: [
+                    { $sort: { createdAt: -1, _id: -1 } },
+                    { $limit: 5 },
+                    {
+                        $project: {
+                            _id: 1,
+                            totalPrice: 1,
+                            orderStatus: 1,
+                            paymentStatus: 1,
+                            createdAt: 1,
+                        },
+                    },
+                ],
+            },
+        },
+    ])
+        .toArray();
+    const data = result[0];
+    return {
+        totalOrders: data?.stats[0]?.totalOrders ?? 0,
+        pendingOrders: data?.stats[0]?.pendingOrders ?? 0,
+        activeOrders: data?.stats[0]?.activeOrders ?? 0,
+        cancelledOrders: data?.stats[0]?.cancelledOrders ?? 0,
+        totalSpent: data?.stats[0]?.totalSpent ?? 0,
+        orderStatus: data?.orderStatus ?? [],
+        monthlySpending: data?.monthlySpending ?? [],
+        recentOrders: data?.recentOrders ?? [],
+    };
+}
 // Cancel customer order
 export const cancelCustomerOrder = async (userId, orderId) => {
     if (!ObjectId.isValid(orderId)) {

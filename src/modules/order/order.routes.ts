@@ -11,12 +11,20 @@ import { verifyJWT } from "../../middleware/verifyToken.js";
 import {
   cancelCustomerOrderController,
   getCustomerOrdersController,
+  getCustomerOverviewController,
 } from "./order.controller.js";
 
 const router = Router();
 
 // Get customer orders
 router.get("/", verifyJWT, verifyCustomer, getCustomerOrdersController);
+
+router.get(
+  "/overview",
+  verifyJWT,
+  verifyCustomer,
+  getCustomerOverviewController,
+);
 
 
 // Cancel customer order
