@@ -64,7 +64,6 @@ export const reviewActivationRequest = async (
     { returnDocument: "after" },
   );
 };
-
 export const getAdminOverview = async () => {
   const orders = orderCollection();
 
@@ -73,10 +72,7 @@ export const getAdminOverview = async () => {
     totalStoreManagers,
     totalStores,
     totalProducts,
-    totalOrders,
-    pendingOrders,
-    outForDeliveryOrders,
-    revenue,
+    orderAnalytics,
   ] = await Promise.all([
     userCollection.countDocuments({ role: "customer" }),
 
@@ -86,37 +82,132 @@ export const getAdminOverview = async () => {
 
     productCollection.countDocuments(),
 
-    orders.countDocuments(),
-
-    orders.countDocuments({ orderStatus: "PENDING" }),
-
-    orders.countDocuments({ orderStatus: "OUT_FOR_DELIVERY" }),
-
     orders
-      .aggregate<{ total: number }>([
-        { $match: { paymentStatus: "PAID" } },
+      .aggregate([
         {
-          $group: {
-            _id: null,
-            total: { $sum: "$totalPrice" },
+          $facet: {
+            // Overall order statistics
+            summary: [
+              {
+                $group: {
+                  _id: null,
+
+                  totalOrders: { $sum: 1 },
+
+                  pendingOrders: {
+                    $sum: {
+                      $cond: [{ $eq: ["$orderStatus", "PENDING"] }, 1, 0],
+                    },
+                  },
+
+                  outForDeliveryOrders: {
+                    $sum: {
+                      $cond: [
+                        { $eq: ["$orderStatus", "OUT_FOR_DELIVERY"] },
+                        1,
+                        0,
+                      ],
+                    },
+                  },
+
+                  totalRevenue: {
+                    $sum: {
+                      $cond: [
+                        { $eq: ["$paymentStatus", "PAID"] },
+                        "$totalPrice",
+                        0,
+                      ],
+                    },
+                  },
+                },
+              },
+            ],
+
+            // Order status distribution
+            orderStatusDistribution: [
+              {
+                $group: {
+                  _id: "$orderStatus",
+                  count: { $sum: 1 },
+                },
+              },
+              {
+                $project: {
+                  _id: 0,
+                  status: "$_id",
+                  count: 1,
+                },
+              },
+              { $sort: { count: -1 } },
+            ],
+
+            // Monthly orders and revenue
+            monthlyAnalytics: [
+              {
+                $match: {
+                  createdAt: { $type: "date" },
+                },
+              },
+              {
+                $group: {
+                  _id: {
+                    $dateToString: {
+                      format: "%Y-%m",
+                      date: "$createdAt",
+                      timezone: "Asia/Dhaka",
+                    },
+                  },
+
+                  orders: { $sum: 1 },
+
+                  revenue: {
+                    $sum: {
+                      $cond: [
+                        { $eq: ["$paymentStatus", "PAID"] },
+                        "$totalPrice",
+                        0,
+                      ],
+                    },
+                  },
+                },
+              },
+              { $sort: { _id: -1 } },
+              { $limit: 12 },
+              {
+                $project: {
+                  _id: 0,
+                  month: "$_id",
+                  orders: 1,
+                  revenue: 1,
+                },
+              },
+              { $sort: { month: 1 } },
+            ],
           },
         },
       ])
       .toArray(),
   ]);
 
+  const analytics = orderAnalytics[0];
+  const summary = analytics?.summary?.[0];
+
   return {
     totalCustomers,
     totalStoreManagers,
     totalStores,
     totalProducts,
-    totalOrders,
-    pendingOrders,
-    outForDeliveryOrders,
-    totalRevenue: revenue[0]?.total ?? 0,
+
+    totalOrders: summary?.totalOrders ?? 0,
+    pendingOrders: summary?.pendingOrders ?? 0,
+    outForDeliveryOrders: summary?.outForDeliveryOrders ?? 0,
+    totalRevenue: summary?.totalRevenue ?? 0,
+
+    orderStatusDistribution: analytics?.orderStatusDistribution ?? [],
+
+    monthlyAnalytics: analytics?.monthlyAnalytics ?? [],
   };
 };
-
 
 
 
