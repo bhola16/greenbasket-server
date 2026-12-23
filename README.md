@@ -12,7 +12,6 @@ Built with **Node.js, Express.js, TypeScript, MongoDB, Better Auth, JWT verifica
 
 🔗 **Client-side Website:** [Visit GreenBasket](https://greenbasket-client-mu.vercel.app/)
 
-🔗 **Server-side API:** [GreenBasket API](https://greenbasket-server-eight.vercel.app/)
 
 ## 📂 GitHub Repositories
 
