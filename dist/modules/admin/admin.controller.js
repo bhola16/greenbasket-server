@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { getAdminOverview, getAllAdmins, getAllCustomers, getAllManagers, reviewActivationRequest, updateAdminStatus, updateCustomerStatus, updateManagerStatus, } from "./admin.service.js";
+import { getAdminOverview, getAllAdmins, getAllCustomers, getAllManagers, reviewManagerActivationRequest, reviewCustomerActivationRequest, reviewAdminActivationRequest, updateAdminStatus, updateCustomerStatus, updateManagerStatus, requestAdminActivation, getAdminActivationStatus, } from "./admin.service.js";
 // ==================== MANAGERS ====================
 export const getManagers = async (req, res) => {
     try {
@@ -73,7 +73,7 @@ export const handleActivationRequest = async (req, res) => {
                 message: "Invalid action.",
             });
         }
-        const manager = await reviewActivationRequest(id, action);
+        const manager = await reviewManagerActivationRequest(id, action);
         if (!manager) {
             return res.status(404).json({
                 success: false,
@@ -82,7 +82,7 @@ export const handleActivationRequest = async (req, res) => {
         }
         return res.status(200).json({
             success: true,
-            message: `Activation request ${action === "approve" ? "approved" : "rejected"} successfully.`,
+            message: `Manager activation request ${action === "approve" ? "approved" : "rejected"} successfully.`,
             data: manager,
         });
     }
@@ -90,7 +90,7 @@ export const handleActivationRequest = async (req, res) => {
         console.error(error);
         return res.status(500).json({
             success: false,
-            message: "Failed to review activation request.",
+            message: "Failed to review manager activation request.",
         });
     }
 };
@@ -151,6 +151,43 @@ export const changeCustomerStatus = async (req, res) => {
         });
     }
 };
+export const handleCustomerActivationRequest = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { action } = req.body ?? {};
+        if (typeof id !== "string" || !ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid customer ID.",
+            });
+        }
+        if (action !== "approve" && action !== "reject") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid action.",
+            });
+        }
+        const customer = await reviewCustomerActivationRequest(id, action);
+        if (!customer) {
+            return res.status(404).json({
+                success: false,
+                message: "Pending activation request not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: `Customer activation request ${action === "approve" ? "approved" : "rejected"} successfully.`,
+            data: customer,
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to review customer activation request.",
+        });
+    }
+};
 // ==================== ADMINS ====================
 export const getAdmins = async (req, res) => {
     try {
@@ -182,7 +219,7 @@ export const changeAdminStatus = async (req, res) => {
             });
         }
         // Prevent changing own account status
-        if (req.user?.id === id) {
+        if (req.user?.sub === id) {
             return res.status(403).json({
                 success: false,
                 message: "You cannot change your own account status.",
@@ -215,6 +252,49 @@ export const changeAdminStatus = async (req, res) => {
         });
     }
 };
+export const handleAdminActivationRequest = async (req, res) => {
+    try {
+        const id = req.params.id;
+        const { action } = req.body ?? {};
+        if (typeof id !== "string" || !ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid admin ID.",
+            });
+        }
+        if (req.user?.sub === id) {
+            return res.status(403).json({
+                success: false,
+                message: "You cannot review your own activation request.",
+            });
+        }
+        if (action !== "approve" && action !== "reject") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid action.",
+            });
+        }
+        const admin = await reviewAdminActivationRequest(id, action);
+        if (!admin) {
+            return res.status(404).json({
+                success: false,
+                message: "Pending activation request not found.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: `Admin activation request ${action === "approve" ? "approved" : "rejected"} successfully.`,
+            data: admin,
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to review admin activation request.",
+        });
+    }
+};
 // ==================== OVERVIEW ====================
 export const getOverview = async (req, res) => {
     try {
@@ -229,6 +309,59 @@ export const getOverview = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to retrieve admin overview.",
+        });
+    }
+};
+// ==================== ADMIN ACCOUNT ACTIVATION ====================
+export const getAdminActivationStatusController = async (req, res) => {
+    try {
+        const email = req.user?.email;
+        if (!email) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized.",
+            });
+        }
+        const data = await getAdminActivationStatus(email);
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get activation status.",
+        });
+    }
+};
+export const requestAdminActivationController = async (req, res) => {
+    try {
+        const email = req.user?.email;
+        if (!email) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized.",
+            });
+        }
+        const admin = await requestAdminActivation(email);
+        if (!admin) {
+            return res.status(400).json({
+                success: false,
+                message: "Account is active or a request is already pending.",
+            });
+        }
+        return res.status(200).json({
+            success: true,
+            message: "Activation request submitted successfully.",
+        });
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to submit activation request.",
         });
     }
 };

@@ -6,6 +6,9 @@ import { storeCollection } from "../store/store.model.js";
 
 const userCollection = db.collection("user");
 
+// ==================== MANAGERS ====================
+
+// Get all managers
 export const getAllManagers = async () => {
   return userCollection
     .find({ role: "manager" })
@@ -23,6 +26,7 @@ export const getAllManagers = async () => {
     .toArray();
 };
 
+// Update manager status
 export const updateManagerStatus = async (
   id: string,
   status: "active" | "inactive",
@@ -43,7 +47,8 @@ export const updateManagerStatus = async (
   );
 };
 
-export const reviewActivationRequest = async (
+// Review manager activation request
+export const reviewManagerActivationRequest = async (
   id: string,
   action: "approve" | "reject",
 ) => {
@@ -64,6 +69,137 @@ export const reviewActivationRequest = async (
     { returnDocument: "after" },
   );
 };
+
+// ==================== CUSTOMERS ====================
+
+// Get all customers
+export const getAllCustomers = async () => {
+  return userCollection
+    .find({ role: "customer" })
+    .project({
+      name: 1,
+      email: 1,
+      image: 1,
+      role: 1,
+      status: 1,
+      createdAt: 1,
+      activationRequestStatus: 1,
+      activationRequestedAt: 1,
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
+// Update customer status
+export const updateCustomerStatus = async (
+  id: string,
+  status: "active" | "inactive",
+) => {
+  return userCollection.findOneAndUpdate(
+    {
+      _id: new ObjectId(id),
+      role: "customer",
+    },
+    {
+      $set: {
+        status,
+        activationRequestStatus: "none",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// Review customer activation request
+export const reviewCustomerActivationRequest = async (
+  id: string,
+  action: "approve" | "reject",
+) => {
+  return userCollection.findOneAndUpdate(
+    {
+      _id: new ObjectId(id),
+      role: "customer",
+      status: "inactive",
+      activationRequestStatus: "pending",
+    },
+    {
+      $set: {
+        status: action === "approve" ? "active" : "inactive",
+        activationRequestStatus: action === "approve" ? "approved" : "rejected",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// ==================== ADMINS ====================
+
+// Get all admins
+export const getAllAdmins = async () => {
+  return userCollection
+    .find({ role: "admin" })
+    .project({
+      name: 1,
+      email: 1,
+      image: 1,
+      role: 1,
+      status: 1,
+      createdAt: 1,
+      activationRequestStatus: 1,
+      activationRequestedAt: 1,
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
+// Update admin status
+export const updateAdminStatus = async (
+  id: string,
+  status: "active" | "inactive",
+) => {
+  return userCollection.findOneAndUpdate(
+    {
+      _id: new ObjectId(id),
+      role: "admin",
+    },
+    {
+      $set: {
+        status,
+        activationRequestStatus: "none",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// Review admin activation request
+export const reviewAdminActivationRequest = async (
+  id: string,
+  action: "approve" | "reject",
+) => {
+  return userCollection.findOneAndUpdate(
+    {
+      _id: new ObjectId(id),
+      role: "admin",
+      status: "inactive",
+      activationRequestStatus: "pending",
+    },
+    {
+      $set: {
+        status: action === "approve" ? "active" : "inactive",
+        activationRequestStatus: action === "approve" ? "approved" : "rejected",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// ==================== ADMIN OVERVIEW ====================
+
 export const getAdminOverview = async () => {
   const orders = orderCollection();
 
@@ -103,7 +239,9 @@ export const getAdminOverview = async () => {
                   outForDeliveryOrders: {
                     $sum: {
                       $cond: [
-                        { $eq: ["$orderStatus", "OUT_FOR_DELIVERY"] },
+                        {
+                          $eq: ["$orderStatus", "OUT_FOR_DELIVERY"],
+                        },
                         1,
                         0,
                       ],
@@ -210,72 +348,41 @@ export const getAdminOverview = async () => {
 };
 
 
+// ==================== ADMIN ACCOUNT ACTIVATION ====================
 
-// Get all customers
-export const getAllCustomers = async () => {
-  return userCollection
-    .find({ role: "customer" })
-    .project({
-      name: 1,
-      email: 1,
-      image: 1,
-      role: 1,
-      status: 1,
-      createdAt: 1,
-    })
-    .sort({ createdAt: -1 })
-    .toArray();
-};
-
-// Update customer status
-export const updateCustomerStatus = async (
-  id: string,
-  status: "active" | "inactive",
-) => {
-  return userCollection.findOneAndUpdate(
+export const getAdminActivationStatus = async (email: string) => {
+  const admin = await userCollection.findOne(
+    { email, role: "admin" },
     {
-      _id: new ObjectId(id),
-      role: "customer",
-    },
-    {
-      $set: {
-        status,
-        updatedAt: new Date(),
+      projection: {
+        status: 1,
+        activationRequestStatus: 1,
       },
     },
-    { returnDocument: "after" },
   );
+
+  if (!admin) {
+    throw new Error("Admin not found.");
+  }
+
+  return {
+    status: admin.status ?? "active",
+    activationRequestStatus: admin.activationRequestStatus ?? "none",
+  };
 };
 
-// Get all admins
-export const getAllAdmins = async () => {
-  return userCollection
-    .find({ role: "admin" })
-    .project({
-      name: 1,
-      email: 1,
-      image: 1,
-      role: 1,
-      status: 1,
-      createdAt: 1,
-    })
-    .sort({ createdAt: -1 })
-    .toArray();
-};
-
-// Update admin status
-export const updateAdminStatus = async (
-  id: string,
-  status: "active" | "inactive",
-) => {
+export const requestAdminActivation = async (email: string) => {
   return userCollection.findOneAndUpdate(
     {
-      _id: new ObjectId(id),
+      email,
       role: "admin",
+      status: "inactive",
+      activationRequestStatus: { $ne: "pending" },
     },
     {
       $set: {
-        status,
+        activationRequestStatus: "pending",
+        activationRequestedAt: new Date(),
         updatedAt: new Date(),
       },
     },

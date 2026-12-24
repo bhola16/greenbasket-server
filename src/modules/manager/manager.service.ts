@@ -175,3 +175,24 @@ export const getManagerOverview = async (email: string) => {
     totalSales: Math.round((order?.totalSales ?? 0) * 100) / 100,
   };
 };
+
+export const getManagerActivationStatus = async (email: string) => {
+  const user = await db.collection("user").findOne(
+    { email, role: "manager" },
+    {
+      projection: {
+        status: 1,
+        activationRequestStatus: 1,
+      },
+    },
+  );
+
+  if (!user) {
+    throw new Error("Manager not found.");
+  }
+
+  return {
+    status: user.status,
+    activationRequestStatus: user.activationRequestStatus ?? "none",
+  };
+};

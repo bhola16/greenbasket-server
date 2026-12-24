@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getOverview, requestAccountActivation } from "./manager.controller.js";
+import { getManagerActivationStatusController, getOverview, requestAccountActivation, } from "./manager.controller.js";
 import { verifyManager } from "../../middleware/verifyManager.js";
 import { verifyJWT } from "../../middleware/verifyToken.js";
 const router = Router();
@@ -7,6 +7,7 @@ const router = Router();
 router.use(verifyJWT);
 // Allow inactive managers to request activation
 router.post("/request-activation", requestAccountActivation);
+router.get("/activation-status", verifyJWT, getManagerActivationStatusController);
 // Verify active manager
 router.use(verifyManager);
 // Protected manager routes

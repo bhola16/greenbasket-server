@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { getManagerOverview } from "./manager.service.js";
+import { getManagerActivationStatus, getManagerOverview } from "./manager.service.js";
 import { db } from "../../config/db.js";
 export const getOverview = async (req, res) => {
     try {
@@ -86,6 +86,30 @@ export const requestAccountActivation = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Failed to submit activation request.",
+        });
+    }
+};
+export const getManagerActivationStatusController = async (req, res) => {
+    try {
+        const email = req.user?.email;
+        if (!email) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized.",
+            });
+        }
+        const data = await getManagerActivationStatus(email);
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    }
+    catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error instanceof Error
+                ? error.message
+                : "Failed to get activation status.",
         });
     }
 };
