@@ -23,7 +23,7 @@ export const verifyCustomer = async (req, res, next) => {
             return res.status(403).json({
                 success: false,
                 code: "CUSTOMER_INACTIVE",
-                message: "Your account is inactive.",
+                message: "Your account is inactive. Please request reactivation.",
             });
         }
         next();
